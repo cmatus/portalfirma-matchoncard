@@ -27,7 +27,7 @@ Infraestructura en Linode (São Paulo): una VM con Docker Compose y PostgreSQL a
 ## Arquitectura
 
 ```
-Teléfono del firmante ── app/legacy/validacion_3_pasos.html  (FPEngine + face-api + SigEngine, todo en el teléfono)
+Teléfono del firmante ── app/legacy/validacion_3_pasos.html + app/public/captura/  (FPEngine + face-api + SigEngine, todo en el teléfono)
    │  1) canjea el token por una sesión y una clave AES  2) consentimiento  3) sube la evidencia CIFRADA directo al bucket
    ▼
 app (Next.js, mismo origen) ──► api (NestJS) ── PostgreSQL (estados, hashes, auditoría, cola de webhooks; nunca imágenes)
@@ -75,7 +75,8 @@ app/
       interfaces/ services/ zustand/ hooks/        {entidad}.interface.ts · .service.ts · .store.ts · use{Entidad}.hook.ts
     styles/globals.css            tema de Tailwind (colores y tipografías de MatchOnCard)
     utils/                        api.ts (axios único), config.ts (único acceso a process.env), proxy.ts, captura.ts, formato.ts…
-  legacy/validacion_3_pasos.html
+  legacy/validacion_3_pasos.html  interfaz y lógica de la captura (se va achicando: ver «Separación de la captura»)
+  public/captura/                 captura.css · motores/fpengine.js · motores/sigengine.js · telemetria.js · cedula-firma.js
   next.config.ts                  output standalone + cabeceras de seguridad por página
 ```
 
@@ -95,7 +96,9 @@ Reglas del front:
 | `api-webhook/src/models/emisor.ts`                      | Llamada HTTP al cliente con el cuerpo y la firma que le pasa la API. No guarda nada                                                                                                                   |
 | `api-signature/`                                        | Servicio de firma de PDF y creación de la CA propia (`crear_certificado.py`)                                                                                                                          |
 | `app/src/`                                              | Front en Next.js (estructura abajo)                                                                                                                                                                   |
-| `app/legacy/validacion_3_pasos.html`                    | App de captura en un solo archivo. **Fase 1:** Next la sirve tal cual (`src/app/captura/[token]/route.ts`, `src/app/demo/route.ts`). **Fase 2:** pasará a componentes sin tocar FPEngine ni SigEngine |
+| `app/legacy/validacion_3_pasos.html`                    | Interfaz y lógica de la captura. Next la sirve tal cual (`src/app/captura/[token]/route.ts`, `src/app/demo/route.ts`) y carga lo que ya se separó desde `app/public/captura/` |
+| `app/public/captura/motores/`                           | FPEngine (`fpengine.js`, huella) y SigEngine (`sigengine.js`, firma). La página los carga con `<script>` y el worker de la huella con `importScripts` |
+| `app/public/captura/`                                   | `captura.css` (estilos de la captura), `telemetria.js`, `cedula-firma.js` (rostro y firma de la cédula: búsqueda, recorte, controles y recuadro ajustable sobre la foto del frente — desde el 16-dic la firma ya no pide acercamiento, en `/demo` y en los links; el laboratorio `?prueba=1` sigue con el acercamiento; en `/demo` la firma sale de la foto del frente y el acercamiento queda de respaldo, se enciende en los links reales con `FIRMA_FRENTE_EN_LINKS`) |
 | `nginx/`                                                | Configuración de nginx del servidor: un sitio por dominio, TLS, proxy y logs sin tokens                                                                                                               |
 | `deploy/crear-firma.sh`                                 | Creación (una vez) de la CA propia y del certificado de firma en el servidor                                                                                                                          |
 | `experimentos/`                                         | Variantes de prueba que no están en producción (ver su README)                                                                                                                                        |
@@ -104,7 +107,7 @@ Reglas del front:
 
 1. **Ningún secreto en el repositorio:** nada de `.env` ni `.env.production`, `secrets/`, `firma/` ni archivos `.p12`, `.pem` o `.key` (están en `.gitignore`). Si un secreto se filtra, se rota.
 2. **Ningún dato real en el repositorio ni en las pruebas.** Las evidencias (fotos de cédula, huella, rostro, firma) son datos biométricos, sensibles según la Ley 21.719. Para probar, usa datos sintéticos o tus propias capturas, y fuera del repositorio.
-3. **El FPEngine (dentro de `validacion_3_pasos.html`) no se modifica sin acuerdo previo.** Las mejoras de experiencia van en las capas de UX y de modo API.
+3. **El FPEngine (`app/public/captura/motores/fpengine.js`) no se modifica sin acuerdo previo.** Las mejoras de experiencia van en las capas de UX y de modo API.
 4. **Regla de decisión:** se exigen al menos **2 de 3 factores** correctos (huella, rostro, firma): 3/3 queda `aprobada`, 2/3 queda `revision` (puede firmar "con observaciones") y menos de 2 queda `rechazada`. Se aplica en el teléfono (`overall()`) y en el servidor.
 5. **Toda acción sobre evidencia o documentos se audita** en la tabla `auditoria`. Si agregas una acción nueva, regístrala.
 
@@ -242,6 +245,14 @@ docker compose up -d
 Si cambió algo en `nginx/`, copia el archivo a `/etc/nginx/...` y `nginx -t && systemctl reload nginx`. `git pull` no toca los `.env.production` (están fuera de git). **Nunca los borres** en el servidor, ni `secrets/` ni `firma/`.
 
 Pendiente: actualización desde el panel (subir el paquete, con un código de despliegue aparte y vuelta atrás automática).
+
+## Separación de la captura
+
+`validacion_3_pasos.html` se está separando por etapas, sin reescribirla de una vez. La lógica nueva va en archivos propios y la página solo los conecta.
+
+- **Etapa A (hecha):** estilos y motores en archivos aparte, copiados byte a byte (FPEngine 1.6.0 y SigEngine 1.0.0 sin cambios). La página bajó de 5.824 a ~3.700 líneas.
+- **Etapa B (en curso):** la búsqueda y el recorte de la firma de la cédula ya están en `public/captura/cedula-firma.js` (`MOCCedula`), y se pueden correr en node junto con `motores/sigengine.js`. Faltan los otros módulos de la aplicación (cédula, rostro, firma dibujada, informe y ZIP, envío), uno por PR. Cada módulo recibe lo que necesita en vez de leer el estado global `S`. Antes, una base de capturas de referencia para comparar puntajes y recortes.
+- **Etapa C:** componentes de Next (fase 2), con el bucle de la cámara en un hook.
 
 ## Pendientes conocidos
 
