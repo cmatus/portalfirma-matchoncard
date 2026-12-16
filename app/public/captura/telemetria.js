@@ -181,6 +181,11 @@
     }
     var D = S.doc || {};
     if (D.front && cambio('front', D.front)) evento('cedula_frente', { nitidez: num(D.front.sharp), nitidez_foto: num(D.front.shotSharp), ancho: D.front.w, alto: D.front.h });
+    if (D.sigFront && cambio('sigFront', D.sigFront)) {   // firma desde la foto del frente (cedula-firma.js)
+      var SF = D.sigFront, TT = SF.tiempos || {};
+      evento('cedula_firma_frente', { hallada: !!SF.hallada, ajustado: !!SF.ajustado, calidad: SF.calidad != null ? SF.calidad : null,
+        ms_rafaga: TT.rafaga != null ? TT.rafaga : null, ms_rostro: TT.rostro != null ? TT.rostro : null, ms_firma: TT.firma != null ? TT.firma : null, ms_analisis: TT.analisis != null ? TT.analisis : null });
+    }
     if (D.back && cambio('back', D.back)) evento('cedula_reverso', { ancho: D.back.w, alto: D.back.h });
     if (D.close && cambio('close', D.close)) {
       var c = S.card || {};

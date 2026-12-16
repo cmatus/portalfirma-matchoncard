@@ -161,7 +161,7 @@ Además se siguen enviando los webhooks `validacion.finalizada` de cada validaci
 
 ### Actualizar la página de captura
 
-Copia el nuevo `validacion_3_pasos.html` a `app/legacy/` y ejecuta `docker compose build app && docker compose up -d app`.
+La captura es `app/legacy/validacion_3_pasos.html` más los archivos de `app/public/captura/` (estilos, motores y módulos). Actualiza ambos y ejecuta `docker compose build app && docker compose up -d app`.
 
 ### Rotar la KEK (anual)
 

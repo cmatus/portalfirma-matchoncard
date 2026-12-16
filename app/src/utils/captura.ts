@@ -2,8 +2,8 @@ import 'server-only';
 import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
-// Fase 1: la app de captura (FPEngine + SigEngine + interfaz) se sirve TAL CUAL desde legacy/.
-// La fase 2 la pasará a componentes sin tocar los motores.
+// La página de captura se sirve TAL CUAL desde legacy/. Carga sus estilos, los motores (FPEngine, SigEngine) y
+// los módulos ya separados desde public/captura/. La fase 2 la pasará a componentes sin tocar los motores.
 
 // ruta estática: así Next la incluye en el build standalone
 const RUTA = join(process.cwd(), 'legacy', 'validacion_3_pasos.html');
