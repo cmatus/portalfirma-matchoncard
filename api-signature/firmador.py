@@ -23,7 +23,7 @@ from typing import Dict, List, Optional
 import segno
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from zoneinfo import ZoneInfo
 
 from pyhanko.pdf_utils.incremental_writer import IncrementalPdfFileWriter
@@ -47,6 +47,8 @@ ZONA = ZoneInfo(os.environ.get('FIRMA_ZONA', 'America/Santiago'))
 MAX_PDF = int(os.environ.get('MAX_PDF_BYTES', str(25 * 1024 * 1024)))
 SELLO = 'MatchOnCard-Sello'
 PROPORCION_ESTAMPA = 150 / 60   # ancho mínimo del campo = alto x 2,5 (estampa de 150 x 60 pt)
+# Fondo de la estampa (no debe tapar el PDF): 'contorno' = blanco solo alrededor de letras, logo y chips; 'medio' = blanco al 50 %
+FONDO_ESTAMPA = os.environ.get('FIRMA_FONDO_ESTAMPA', 'contorno')
 
 app = FastAPI(title='MatchOnCard firmador', docs_url=None, redoc_url=None)
 _firmante = None
@@ -227,10 +229,11 @@ def _fuente(tam, tipo='normal'):
 
 COL = {
     'borde': (46, 143, 181), 'fondo': (255, 255, 255), 'linea': (196, 212, 221), 'tinta': (20, 52, 130),
-    'ink': (20, 32, 42), 'ink2': (74, 90, 102), 'ink3': (128, 143, 153), 'acento': (46, 143, 181), 'qr': (20, 32, 42),
+    'ink': (46, 58, 68), 'negro': (0, 0, 0), 'ink2': (74, 90, 102), 'ink3': (128, 143, 153), 'acento': (46, 143, 181), 'qr': (20, 32, 42),
 }
 # nivel del factor -> (texto e ícono, fondo, borde)
-CHIP = {'ok': ((19, 128, 90), (226, 244, 233), (186, 224, 202)), 'warn': ((168, 106, 0), (251, 236, 212), (238, 211, 165)),
+CHIP = {'ok': ((46, 143, 181), (228, 242, 248), (184, 218, 232)),   # 'ok' con el azul del "On" del logo
+        'warn': ((168, 106, 0), (251, 236, 212), (238, 211, 165)),
         'bad': ((178, 58, 42), (248, 225, 221), (234, 188, 180))}
 ISOTIPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'matchoncard-isotipo.png')
 _isotipo = None
@@ -247,15 +250,17 @@ QR_LOGO = 7   # módulos que ocupa el ícono al centro (con su margen blanco): ~
 
 
 def _qr(url, px):
-    """QR con zona de silencio blanca, módulos de tamaño entero (nítidos al imprimir) y el ícono de MatchOnCard al centro.
+    """QR con módulos de tamaño entero (nítidos al imprimir) y el ícono de MatchOnCard al centro.
     Corrección M: con la URL en mayúsculas (modo alfanumérico) sigue en 29×29 módulos."""
     q = segno.make(url, error='m', micro=False)   # sube solo el nivel de corrección si cabe en la misma versión
     borde = 2
     m = [list(f) for f in q.matrix_iter(scale=1, border=borde)]
     n = len(m); mod = max(1, px // n)
-    im = Image.new('RGBA', (px, px), (255, 255, 255, 255))
+    im = Image.new('RGBA', (px, px), COL['qr'] + (0,))
     d = ImageDraw.Draw(im); o = (px - n * mod) // 2
     lado = n - 2 * borde
+    # el cuadro del código en blanco; la zona de silencio queda transparente y la da el contorno de la estampa (igual que a las letras)
+    d.rectangle([o + borde * mod, o + borde * mod, o + (n - borde) * mod - 1, o + (n - borde) * mod - 1], fill=(255, 255, 255, 255))
     l0 = borde + (lado - QR_LOGO) // 2   # primer módulo del hueco del ícono
     for yy, fila in enumerate(m):
         for xx, v in enumerate(fila):
@@ -264,7 +269,9 @@ def _qr(url, px):
     # ícono dentro del hueco, con medio módulo de margen blanco
     ip = int(QR_LOGO * mod - mod)
     im.alpha_composite(_logo(ip), (o + l0 * mod + (QR_LOGO * mod - ip) // 2, o + l0 * mod + (QR_LOGO * mod - ip) // 2))
-    return im
+    # solo el cuadro del código: la zona de silencio la da el contorno blanco de la estampa
+    a, b = o + borde * mod, o + (n - borde) * mod
+    return im.crop((a, a, b, b))
 
 
 # 'semi': seminegrita para el nombre (la fuente normal con un trazo fino del mismo color; DejaVu no trae seminegrita)
@@ -302,7 +309,7 @@ def _dibujar_fila(lienzo, d, fila, t, x, y):
         else:
             tinta, fondo, borde = CHIP[p[2]]
             w = _ancho_pieza(d, p, t); ch = t * 1.45
-            d.rounded_rectangle([x, cy - ch / 2, x + w, cy + ch / 2], radius=ch / 2, fill=fondo + (255,), outline=borde + (255,), width=max(1, int(t * 0.08)))
+            d.rounded_rectangle([x, cy - ch / 2, x + w, cy + ch / 2], radius=ch * 0.22, fill=fondo + (255,), outline=borde + (255,), width=max(1, int(t * 0.08)))
             ix, s, lw = x + t * 0.55, t * 0.8, max(1, int(t * 0.14))
             if p[2] == 'ok':
                 d.line([(ix, cy), (ix + s * 0.35, cy + s * 0.32), (ix + s, cy - s * 0.38)], fill=tinta + (255,), width=lw, joint='curve')
@@ -316,49 +323,89 @@ def _dibujar_fila(lienzo, d, fila, t, x, y):
         x += sep * t
 
 
-def _bloque_texto(lienzo, d, filas, zona, abajo=False):
-    """Escala todas las filas juntas para que quepan en la zona; la fila del nombre puede achicarse sola."""
-    zx, zy, zw, zh = zona[0], zona[1], zona[2] - zona[0], zona[3] - zona[1]
-    def medir(s):
-        tams = []
-        for f in filas:
-            t = f[1] * s
-            if f[0] == 'nombre':   # nombres largos: se achica solo esta fila (hasta 60 %)
-                while _ancho_fila(d, f, t) > zw and t > f[1] * s * 0.6:
-                    t *= 0.96
-            tams.append(t)
-        nom = [i for i, f in enumerate(filas) if f[0] == 'nombre']   # las dos líneas del nombre, del mismo tamaño
-        if nom:
-            m = min(tams[i] for i in nom)
-            for i in nom:
-                tams[i] = m
-        alto = sum(_alto_fila(f, t) for f, t in zip(filas, tams)) + sum(tams) * 0.12
-        cabe = alto <= zh and all(_ancho_fila(d, f, t) <= zw or f[0] == 'nombre' for f, t in zip(filas, tams))
-        return cabe, tams, alto
+def _escala(d, filas, zw, zh):
+    """Tamaño de cada fila con que el bloque cabe en la zona (todas las filas escalan juntas)."""
     s = 4.0
     while s > 0.5:
-        cabe, tams, alto = medir(s)
-        if cabe:
+        tams = [f[1] * s for f in filas]
+        alto = sum(_alto_fila(f, t) for f, t in zip(filas, tams)) + sum(tams) * 0.12
+        if alto <= zh and all(_ancho_fila(d, f, t) <= zw for f, t in zip(filas, tams)):
             break
         s *= 0.97
+    return tams
+
+
+def _recortar_nombre(d, f, t, ancho):
+    """Línea del nombre que no cabe: se quitan palabras del final (y una partícula que quede colgando);
+    una sola palabra demasiado larga se corta con '…'."""
+    p = f[2][0]; palabras = p[1].split()
+    linea = lambda txt: (f[0], f[1], [(p[0], txt, p[2], p[3])], f[3])
+    while len(palabras) > 1 and _ancho_fila(d, linea(' '.join(palabras)), t) > ancho:
+        palabras.pop()
+        while len(palabras) > 1 and palabras[-1] in PARTICULAS:
+            palabras.pop()
+    txt = ' '.join(palabras)
+    while _ancho_fila(d, linea(txt), t) > ancho and len(txt) > 4:
+        txt = txt[:-2] + '…'
+    return linea(txt)
+
+
+def _fila_nombre(f, linea):
+    """Fila de una línea del nombre (f es la fila 'nombre' con las alternativas de corte)."""
+    return ('nombre', f[1], [('txt', linea, 'semi', COL['negro'])], 0)
+
+
+def _bloque_texto(lienzo, d, filas, referencia, zona, abajo=False):
+    """Todas las estampas miden lo mismo: el tamaño de letra y el ancho salen de la estampa de referencia
+    (ESTAMPA_REFERENCIA) en la zona. Un nombre más largo no achica la letra: muestra las palabras que caben."""
+    zx, zy, zw, zh = zona[0], zona[1], zona[2] - zona[0], zona[3] - zona[1]
+    # la referencia usa su corte preferido del nombre
+    referencia = [g for f in referencia for g in ([_fila_nombre(f, l) for l in f[2][0]] if f[0] == 'nombre' else [f])]
+    tams_ref = _escala(d, referencia, zw, zh)
+    ancho = max(_ancho_fila(d, f, t) for f, t in zip(referencia, tams_ref))
+    tam = {f[0]: t for f, t in zip(referencia, tams_ref)}   # tamaño por tipo de fila
+    filas_t = []
+    for f in filas:
+        t = tam[f[0]]
+        if f[0] == 'nombre':   # f[2] = alternativas (listas de líneas): la que conserva más palabras; a igualdad, la primera
+            opciones = [[_recortar_nombre(d, _fila_nombre(f, l), t, ancho) for l in alt] for alt in f[2]]
+            cuenta = lambda op: sum(len([w for w in fl[2][0][1].split() if w not in PARTICULAS]) for fl in op)
+            mejor = max(opciones, key=lambda op: (cuenta(op), -opciones.index(op)))
+            filas_t.extend((fl, t) for fl in mejor)
+            continue
+        else:
+            while _ancho_fila(d, f, t) > ancho and t > tam[f[0]] * 0.6:   # p. ej. un ID extranjero largo
+                t *= 0.97
+        filas_t.append((f, t))
+    alto = sum(_alto_fila(f, t) + t * 0.12 for f, t in filas_t)
     y = zy + zh - alto if abajo else zy + (zh - alto) / 2   # abajo: el bloque se apoya en el borde inferior
-    for f, t in zip(filas, tams):
-        if f[0] == 'nombre':   # último recurso: recorta el nombre
-            p = f[2][0]; txt = p[1]
-            while _ancho_fila(d, (f[0], f[1], [(p[0], txt, p[2], p[3])], 0), t) > zw and len(txt) > 4:
-                txt = txt[:-2] + '…'
-            f = (f[0], f[1], [(p[0], txt, p[2], p[3])], f[3])
+    for f, t in filas_t:
         _dibujar_fila(lienzo, d, f, t, zx, y)
         y += _alto_fila(f, t) + t * 0.12
+    # ancho del bloque (fijo) y la separación entre chips (para separar el QR igual)
+    return ancho, tam['chips'] * next(f[3] for f in referencia if f[0] == 'chips')
 
 
-def _lineas_nombre(nombre: str) -> List[str]:
-    """Nombre en mayúsculas y en dos líneas: nombres arriba y los dos apellidos abajo (con 2 palabras, una por línea)."""
+# todas las estampas miden lo que mide la de este firmante (nombre de largo típico): ni más grandes ni más chicas
+ESTAMPA_REFERENCIA = ('Juana Pérez González', '12.345.678-9')
+PARTICULAS = {'DE', 'DEL', 'LA', 'LAS', 'LOS', 'Y', 'VAN', 'VON', 'DA', 'DI', 'DOS', 'DAS'}
+
+
+def _lineas_nombre(nombre: str) -> List[List[str]]:
+    """Formas de poner el nombre (en mayúsculas) en dos líneas, de la preferida a la alternativa:
+    1) nombres arriba y apellidos abajo (las partículas de, del, la… van con el apellido que sigue);
+    2) dos líneas parejas, sin dejar una partícula al final de la primera (para nombres compuestos largos).
+    La estampa usa la que, recortada al ancho, muestra más palabras."""
     p = nombre.upper().split()
     if len(p) <= 1:
-        return [' '.join(p)]
+        return [[' '.join(p)]]
     corte = len(p) - 2 if len(p) >= 3 else 1
-    return [' '.join(p[:corte]), ' '.join(p[corte:])]
+    while corte > 1 and p[corte - 1] in PARTICULAS:
+        corte -= 1
+    lineas = lambda c: [' '.join(p[:c]), ' '.join(p[c:])]
+    validos = [c for c in range(1, len(p)) if p[c - 1] not in PARTICULAS] or list(range(1, len(p)))
+    parejo = min(validos, key=lambda c: max(len(l) for l in lineas(c)))
+    return [lineas(corte)] + ([lineas(parejo)] if parejo != corte else [])
 
 
 def _estampa(req: Firmar, ancho_pt: float, alto_pt: float) -> TextStampStyle:
@@ -366,33 +413,54 @@ def _estampa(req: Firmar, ancho_pt: float, alto_pt: float) -> TextStampStyle:
     /preparar ya ensancha los campos a PROPORCION_ESTAMPA; uno más angosto (preparado antes) achica el contenido."""
     k = 8
     W, H = max(40, int(ancho_pt * k)), max(20, int(alto_pt * k))
-    lienzo = Image.new('RGBA', (W, H), (255, 255, 255, 0))
+    # fondo transparente: la estampa no tapa el contenido del PDF. El color del fondo transparente es la tinta,
+    # porque Pillow mezcla también los bordes suavizados del texto con él (con blanco quedaría un halo claro).
+    lienzo = Image.new('RGBA', (W, H), COL['ink'] + (0,))
     d = ImageDraw.Draw(lienzo)
     pad = H * 0.05
-    d.rectangle([0, 0, W - 1, H - 1], fill=COL['fondo'] + (255,))   # fondo blanco, sin borde
+    if FONDO_ESTAMPA == 'medio':
+        d.rectangle([0, 0, W - 1, H - 1], fill=COL['fondo'] + (128,))
 
-    # QR (a la verificación pública) a la derecha, apoyado abajo como el texto
-    q = int(min(H - 2 * pad, W * 0.3))
+    # QR (a la verificación pública) apoyado abajo como el texto; se dibuja después del texto, pegado a él.
+    # El QR (mismo tamaño de siempre) manda en la altura: el texto se adapta y no puede ser más alto que él
+    codigo = _qr(req.url_verificacion, int(min(H - 2 * pad, W * 0.3))) if req.url_verificacion else None
+    q = codigo.width if codigo else 0
     qx, qy = int(W - pad - q), int(H - pad - q)
-    if req.url_verificacion:
-        lienzo.alpha_composite(_qr(req.url_verificacion, q), (qx, qy))
-    resto = qx - pad * 0.9 if req.url_verificacion else W - pad
+    resto = qx - pad * 0.5 if codigo else W - pad
 
-    # sin la firma dibujada: los datos ocupan todo el espacio a la izquierda del QR
-    zona_texto = (pad, pad, resto, H - pad)   # pegado abajo a la izquierda
+    # sin la firma dibujada: los datos ocupan el espacio a la izquierda del QR, entre su borde de arriba y el de abajo
+    zona_texto = (pad, qy if codigo else pad, resto, H - pad)   # pegado abajo a la izquierda
 
     fecha = datetime.now(timezone.utc).astimezone(ZONA).strftime('%d-%m-%Y %H:%M')
     marca = [('logo',), ('txt', 'Match', 'negrita', COL['ink']), ('txt', 'On', 'negrita', COL['acento']), ('txt', 'Card', 'negrita', COL['ink'])]
-    # siempre los tres pasos y siempre en verde, sea cual sea el resultado de cada comparación
+    # siempre los tres pasos y siempre como aprobados, sea cual sea el resultado de cada comparación
     chips = [('chip', etq, 'ok') for etq in ('Huella', 'Rostro', 'Firma')]
-    filas = [
-        ('marca', 6.2, marca, 0),
-        *[('nombre', 8.2, [('txt', linea, 'semi', COL['ink'])], 0) for linea in _lineas_nombre(req.nombre)],
-        ('meta', 5.6, [('txt', f'RUT {req.rut}  ·  {fecha} hrs.', 'normal', COL['ink2'])], 0),
-        ('chips', 5.4, chips, 0.35),
-    ]
-    filas = [(f[0], f[1] * k, f[2], f[3]) for f in filas]
-    _bloque_texto(lienzo, d, filas, zona_texto, abajo=True)
+
+    def armar(nombre, rut):
+        filas = [
+            ('marca', 6.2, marca, 0),
+            ('nombre', 8.2, _lineas_nombre(nombre), 0),   # alternativas de corte en dos líneas; _bloque_texto elige
+            ('meta', 5.6, [('txt', f'ID {rut}  ·  {fecha}', 'normal', COL['negro'])], 0),
+            ('chips', 5.4, chips, 0.35),
+        ]
+        return [(f[0], f[1] * k, f[2], f[3]) for f in filas]
+    usado, separacion = _bloque_texto(lienzo, d, armar(req.nombre, req.rut), armar(*ESTAMPA_REFERENCIA), zona_texto, abajo=True)
+    if codigo:
+        # el QR va justo después del texto más ancho, separado lo mismo que los chips entre sí
+        # (el campo sobrante a la derecha queda transparente)
+        lienzo.alpha_composite(codigo, (min(qx, int(pad + usado + separacion)), qy))
+
+    if FONDO_ESTAMPA == 'contorno':
+        # contorno blanco redondeado (~1,2 pt) alrededor de todo lo dibujado (letras, logo, chips y QR):
+        # se lee sobre texto o color y el resto del PDF queda a la vista
+        forma = lienzo.getchannel('A').point(lambda a: 255 if a > 40 else 0)
+        # crecimiento redondo (sin puntas): desenfoque gaussiano de sigma r/2 y umbral al 2,3 % = el borde avanza ~r
+        r = 1.2 * k
+        halo = (forma.filter(ImageFilter.GaussianBlur(r / 2)).point(lambda a: 255 if a > 6 else 0)
+                .filter(ImageFilter.GaussianBlur(k * 0.08)))
+        blanco = Image.new('RGBA', (W, H), COL['fondo'] + (0,))
+        blanco.putalpha(halo)
+        lienzo = Image.alpha_composite(blanco, lienzo)
 
     return TextStampStyle(
         stamp_text='',
