@@ -5,6 +5,53 @@ Las versiones vigentes están en [VERSION.md](./VERSION.md).
 
 ---
 
+## [2026-12-28] Captura: firma sin posición recordada mala, filtro de fotos de huella y aviso de intentos posteriores al aprobar a mano — WillyQuispeH
+**Rama:** `fix/captura-firma-huella-aviso`
+**Servicios:** `api` 1.3.0 → 1.4.0 · `app` 1.2.1 → 1.2.2 · `app-admin` 1.3.0 → 1.4.0
+
+### api — v1.4.0 (MINOR)
+**Fecha:** 2026-12-28
+**Descripción:** El detalle de una validación que se puede aprobar a mano informa si la persona tiene intentos más nuevos de la misma firma.
+
+Archivos modificados:
+- controllers
+  - `api/src/controllers/adminValidaciones.ts` [ACTUALIZADO]: `aprobacion_manual` trae el campo nuevo `intentos_posteriores` (`{ total, ultimo_en }` o `null`).
+- models
+  - `api/src/models/documentos.ts` [ACTUALIZADO]: `intentosPosteriores(firmanteId)`.
+- queries
+  - `api/src/queries/documentos.ts` [ACTUALIZADO]: `INTENTOS_POSTERIORES`, documentos más nuevos del mismo cliente, con la misma `referencia` y la misma persona.
+
+### app — v1.2.2 (PATCH)
+**Fecha:** 2026-12-28
+**Descripción:** La captura ya no toma otra parte de la foto como firma por una posición recordada, y no decide con fotos de huella que no sirven.
+
+Archivos modificados:
+- public
+  - `app/public/captura/cedula-firma.js` [ACTUALIZADO]:
+    - `ubicarFirma` busca primero donde el diseño de la cédula pone la firma. La posición recordada solo se prueba si no se encontró nada y si el recorte tiene calidad 40 o más.
+    - `confirmarFirmaFrente`: con calidad menor a 40 no se acepta el recuadro automático; la persona debe ajustarlo o volver a tomar la foto. Si ya lo ajustó, se avisa una vez y puede seguir.
+  - `app/public/captura/huella-filtro.js` [NUEVO]: `sinDedo`, `sinZonas` y `textoRechazo`, para rechazar fotos del pulgar que no se pueden comparar.
+- legacy
+  - `app/legacy/validacion_3_pasos.html` [ACTUALIZADO]:
+    - «Capturar ahora» con una huella de cédula débil (menos de 55 de calidad o 20 puntos) muestra el aviso de huella poco clara en vez de aceptarla en silencio.
+    - Una foto sin dedo no se compara, y una sin zonas comparables muestra «No se pudo comparar» en vez de «No coincide».
+    - La posición de la firma se recuerda solo si el recorte es bueno, con una clave nueva (`v3p.sigPos2`) que descarta las guardadas antes.
+
+### app-admin — v1.4.0 (MINOR)
+**Fecha:** 2026-12-28
+**Descripción:** Aviso antes de «Validar y firmar» cuando la persona tiene intentos más nuevos de la misma firma.
+
+Archivos modificados:
+- components
+  - `app-admin/src/components/functional/Validaciones/DetalleValidacion.tsx` [ACTUALIZADO]: bloque «Antes de validar y firmar» y el mismo aviso en el diálogo de confirmación.
+- store
+  - `app-admin/src/store/interfaces/validacion.interface.ts` [ACTUALIZADO]: `intentos_posteriores` en `aprobacion_manual`.
+
+### Repositorio / infraestructura (sin versión)
+- `DESARROLLO.md` [ACTUALIZADO]: se agrega `huella-filtro.js` a la lista de módulos de la captura.
+
+---
+
 ## [2026-12-10] Herramientas de soporte en el admin (buscador, ficha por RUT, casos por atender, notas, rol soporte y guía) y correo contacto@matchoncard.cl — WillyQuispeH
 **Rama:** `feature/admin-soporte`
 **Servicios:** `api` 1.2.0 → 1.3.0 · `app` 1.2.0 → 1.2.1 · `app-admin` 1.2.0 → 1.3.0

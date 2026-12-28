@@ -16,6 +16,7 @@
 </script>
 <script src="/captura/telemetria.js"></script>
 <script src="/captura/cedula-firma.js"></script>
+<script src="/captura/huella-filtro.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
@@ -1008,7 +1009,8 @@
     progress(2 / 3 + Math.min(1, C.tries / CARD.closeMaxTries) / 3);
     const great = C.best && C.best.tpl.quality >= 80 && C.best.tpl.minutiae.length >= 25;
     chips([['calidad ' + t.quality, t.quality >= PRINT_SOLID.q], ['puntos ' + t.minutiae.length, t.minutiae.length >= PRINT_SOLID.m], ['intento ' + C.tries + '/' + CARD.closeMaxTries, null]]);
-    if (C.best && (great || force)) return finishCard(C.best);
+    if (C.best && (great || (force && solidPrint(C.best.tpl)))) return finishCard(C.best);
+    if (C.best && force) return weakPrintSheet(C);   // «Capturar ahora» con una muestra débil: la persona decide sabiendo que se ve poco clara
     if (C.best && solidPrint(C.best.tpl) && C.tries >= 2) return finishCard(C.best);
     if (C.tries >= CARD.closeMaxTries) return weakPrintSheet(C);
     closeRetryAdvice(C);
@@ -1356,11 +1358,11 @@
     const x = Math.max(0, vr.x), y = Math.max(0, vr.y), w = Math.min(video.videoWidth - x, vr.w), h = Math.min(video.videoHeight - y, vr.h);
     const k = Math.min(1, SHOT.maxSide / Math.max(w, h)), W = Math.round(w * k), H = Math.round(h * k);
     const bc = document.createElement('canvas'); bc.width = W; bc.height = H; const bg = bc.getContext('2d', { willReadFrequently: true });
-    let best = -1; const nit = [];
+    let best = -1, vista = null; const nit = [];
     try {
       for (let i = 0; i < SHOT.burst; i++) {
         const sh = E.assessDocument(grab(vr, 360, 'g').gray).sharpness; nit.push(+sh.toFixed(4));
-        if (sh > best) { best = sh; bg.drawImage(video, x, y, w, h, 0, 0, W, H); }
+        if (sh > best) { best = sh; bg.drawImage(video, x, y, w, h, 0, 0, W, H); vista = grab(vr, 220, 'g'); }   // vista: el mismo cuadro, medido como en vivo
         if (i < SHOT.burst - 1) await sleep(SHOT.burstGap);
       }
       if (S.mode !== 'finger') return;
@@ -1377,7 +1379,10 @@
         raw = { i: S.raw.fragments.length, at: new Date().toISOString(), size: W, alto: H, foto: true, manual, nitidezRafaga: nit, periodVideo: +(F.periodVideo || 0).toFixed(2), zoom: +($('#zoom').value || 1), torch: !!S.torchOn, camara: S.facing === 'user' ? 'frontal' : 'trasera' };
         bc.toBlob((b) => { raw.blob = b; }, 'image/jpeg', 0.92); S.raw.fragments.push(raw);
       }
-      const r = await call('frameAdd', { gray, invert: true, slow: S.perf.slow, photo: true });
+      // foto sin dedo o sin zonas comparables: no decide (public/captura/huella-filtro.js)
+      const r = window.MOCHuella.sinDedo(E.assessFrame(vista.gray), isSkin(vista.rgb)) ? { accepted: false, reason: 'sin dedo' }
+        : await call('frameAdd', { gray, invert: true, slow: S.perf.slow, photo: true });
+      if (r.accepted && window.MOCHuella.sinZonas(r.session)) { r.accepted = false; r.reason = 'sin zonas comparables'; }
       if (S.mode !== 'finger-pause') return;
       if (raw) Object.assign(raw, { accepted: r.accepted, reason: r.reason, frame: r.frame || null });
       F.tried++;
@@ -1402,8 +1407,9 @@
   function photoResult(F, r) {
     const sh = $('#sheet'), J = r.accepted ? r.session : null;
     if (!J) {
-      sh.innerHTML = `<b style="font-size:18px">No se pudieron leer los surcos</b>
-        <p class="muted" style="font-size:15px">Prueba acercando más el dedo, con la luz encendida y sin mover el teléfono.</p>
+      const m = window.MOCHuella.textoRechazo(r.reason);
+      sh.innerHTML = `<b style="font-size:18px">${m.titulo}</b>
+        <p class="muted" style="font-size:15px">${m.texto}</p>
         <button class="btn primary" id="shotMore" style="width:100%">Tomar otra foto</button>
         <button class="linkbtn" id="shotSkip" style="justify-self:center">No puedo escanear mi huella</button>`;
       $('#shotSkip').onclick = () => { sh.hidden = true; $('#camBottom').hidden = false; video.play().catch(() => {}); S.mode = 'finger'; skipSheet(false); };
@@ -2011,7 +2017,7 @@
       probar: (b) => { S.sig.box = b; return buildSigRef() ? S.sig.refInfo : null; },
       si: (b, ajustado, ri) => {
         if (S.mode !== 'card-done') return;
-        S.sig.boxAuto = false; S.sig.status = ri.quality >= 40 ? 'listo' : 'por confirmar'; saveSigPos(b);   // confirmada: el OCR ya no la mueve
+        S.sig.boxAuto = false; S.sig.status = ri.quality >= 40 ? 'listo' : 'por confirmar'; if (ri.quality >= 40) saveSigPos(b);   // confirmada: el OCR ya no la mueve
         S.doc.sigFront = { caja: b, ajustado, hallada, calidad: ri.quality, tiempos: T };
         $('#camBottom').hidden = false; S.mode = 'card'; setPhaseUI('sig', 'done', ri.cropJpeg); updateCardExtras(); enterPhase('back');
       },
@@ -2029,8 +2035,9 @@
   // ───────── ubicar la firma en el frente ─────────
   // La firma es tinta oscura en los tres canales (el fondo de seguridad es de colores claros), con
   // trazos altos y conectados; el texto impreso son muchas piezas pequeñas de alto parejo.
-  function loadSigPos() { try { return JSON.parse(localStorage.getItem('v3p.sigPos') || 'null'); } catch (e) { return null; } }
-  function saveSigPos(b) { try { const c = S.doc.frontCanvas; localStorage.setItem('v3p.sigPos', JSON.stringify({ x: b.x / c.width, y: b.y / c.height, w: b.w / c.width, h: b.h / c.height })); } catch (e) {} }
+  // sigPos2: las posiciones guardadas antes (sigPos) podían venir de un recorte malo y no se usan
+  function loadSigPos() { try { return JSON.parse(localStorage.getItem('v3p.sigPos2') || 'null'); } catch (e) { return null; } }
+  function saveSigPos(b) { try { const c = S.doc.frontCanvas; localStorage.setItem('v3p.sigPos2', JSON.stringify({ x: b.x / c.width, y: b.y / c.height, w: b.w / c.width, h: b.h / c.height })); } catch (e) {} }
   // ── ubicar la firma en el frente → public/captura/cedula-firma.js (aquí solo se conecta el lienzo y la posición recordada) ──
   const sigZone = (canvas, faceBox, anchor) => window.MOCCedula.zonaFirma(canvas.width, canvas.height, faceBox, anchor, anchor ? null : loadSigPos());
   function locateSignature(canvas, faceBox, anchor) {

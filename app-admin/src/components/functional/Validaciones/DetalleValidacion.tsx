@@ -72,10 +72,14 @@ export function DetalleValidacion({ id, alCerrar }: { id: string; alCerrar: () =
       descargar(blob, `evidencia-${id}.zip`); panelAviso('Evidencia descargada'); return null;
     },
   });
+  const posteriores = v.aprobacion_manual?.permitida ? v.aprobacion_manual.intentos_posteriores : null;
+  const avisoPosteriores = posteriores
+    ? `Esta persona tiene ${posteriores.total === 1 ? 'un intento más nuevo' : `${posteriores.total} intentos más nuevos`} de esta misma firma (el último, ${fechaCorta(posteriores.ultimo_en)}). Si el sistema del cliente solo reconoce el último intento, la firma no aparecerá allí aunque la apruebes aquí.`
+    : null;
   // rechazada de un firmante: se aprueba a mano y sigue el flujo normal (se estampa la firma en el documento)
   const pedirAprobacion = () => panelDialogo({
     tipo: 'motivo', titulo: 'Validar y firmar', accion: 'Validar y firmar',
-    texto: `La validación pasa a aprobada y se firma el documento como en el flujo normal. Rechazada por: ${v.motivos.map((m) => MOTIVOS[m] || m).join('; ') || '—'}. Queda registrado con tu usuario y el motivo.`,
+    texto: `La validación pasa a aprobada y se firma el documento como en el flujo normal. Rechazada por: ${v.motivos.map((m) => MOTIVOS[m] || m).join('; ') || '—'}. Queda registrado con tu usuario y el motivo.${avisoPosteriores ? ` Atención: ${avisoPosteriores}` : ''}`,
     alConfirmar: async (motivo) => ((await validacionAprobar(id, motivo)) ? (panelAviso('Validación aprobada: se está firmando el documento'), null) : errorAccion() || 'No se pudo aprobar.'),
   });
   const pedirBorrado = () => panelDialogo({
@@ -158,6 +162,8 @@ export function DetalleValidacion({ id, alCerrar }: { id: string; alCerrar: () =
       </Section>
 
       <NotasSoporte referencia={{ validacion_id: id }} />
+
+      {opera && avisoPosteriores && <Section titulo="Antes de validar y firmar" aviso><p className="text-sm text-ink-2">{avisoPosteriores}</p></Section>}
 
       {opera ? <div className="flex flex-wrap gap-2.5">
         <Button variante="primary" disabled={!v.tiene_evidencia || estadoAccion.onLoading} onClick={emitirInforme}>
