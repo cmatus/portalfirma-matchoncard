@@ -37,7 +37,8 @@ export class AdminValidacionesController {
     // aprobación manual: se ofrece solo a las rechazadas de un firmante que cumplen las condiciones
     const fila = await this.validaciones.fila(c, id);
     const no = fila.estado === 'rechazada' && fila.firmante_id ? await this.docs.motivoNoAprobable(fila) : 'no aplica';
-    return { ...d, ...(await this.webhooks.deValidacion(c.id, id)), aprobacion_manual: { permitida: !no, motivo: no === 'no aplica' ? null : no } };
+    const posteriores = no ? null : await this.docs.intentosPosteriores(fila.firmante_id);
+    return { ...d, ...(await this.webhooks.deValidacion(c.id, id)), aprobacion_manual: { permitida: !no, motivo: no === 'no aplica' ? null : no, intentos_posteriores: posteriores } };
   }
 
   // Aprobación manual de una validación rechazada: sigue el flujo normal (firma del documento). Queda auditada.

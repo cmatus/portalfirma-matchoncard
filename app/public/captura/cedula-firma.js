@@ -175,7 +175,16 @@
     return best >= 0.5 && y < 0.97 * H ? y : null;
   }
   // region(x, y, w, h) → RGBA (Uint8ClampedArray) de esa parte del frente: en la página, getImageData del lienzo
+  // Primero se busca donde el diseño de la cédula pone la firma. La posición recordada depende de cómo se encuadró
+  // la vez anterior (una vez llevó al borde de la mesa): solo se prueba si no se encontró nada, y si el recorte es bueno.
   function locateSignature(region, W, H, faceBox, anchor, mem) {
+    const b = buscarFirma(region, W, H, faceBox, anchor, null);
+    if (b || anchor || !mem) return b;
+    const m = buscarFirma(region, W, H, faceBox, null, mem); if (!m) return null;
+    const x = Math.round(m.x), y = Math.round(m.y), w = Math.min(W - x, Math.round(m.w)), h = Math.min(H - y, Math.round(m.h)), r = firmaReferencia(region(x, y, w, h), w, h);
+    return r.d && r.ex.quality >= CALIDAD_MIN ? m : null;
+  }
+  function buscarFirma(region, W, H, faceBox, anchor, mem) {
     const Z = sigZone(W, H, faceBox, anchor, mem, anchor || mem ? null : bordeInferior(region, W, H)), zx = Math.round(Z.x), zy = Math.round(Z.y), zw = Math.round(Z.w), zh = Math.round(Z.h);
     if (zw < 40 || zh < 20) return null;
     const px = region(zx, zy, zw, zh), ex = se().extractReference(px, zw, zh, { keepBorder: true });
@@ -417,7 +426,12 @@
     function confirmar() {
       var c = ed.caja(), ri = o.probar(c);
       if (!ri) { if (vistaAct !== 'ajustar') vista('ajustar'); aviso('No vemos tinta dentro del recuadro: muévelo sobre tu firma.'); return; }
-      if (!(ri.quality >= CALIDAD_MIN) && !avisoDebil) { avisoDebil = true; aviso('Se ve poco clara. Toca Ajustar para que el recuadro cubra solo tu firma, o «Sí, es mi firma» para seguir así.'); return; }
+      if (!(ri.quality >= CALIDAD_MIN)) {
+        // recorte débil: no se acepta el recuadro automático sin que la persona lo ponga sobre su firma
+        if (!tocado) { vista('ajustar'); aviso('Este recorte no se ve como una firma. Mueve el recuadro sobre tu firma, o toca «Volver a tomar».'); return; }
+        // ya lo ajustó: puede ser una firma muy tenue. Se avisa una vez y se deja seguir (queda «por confirmar»)
+        if (!avisoDebil) { avisoDebil = true; aviso('Se ve poco clara. Toca Ajustar y vuelve a tomar la foto con más luz, o «Sí, es mi firma» para seguir así.'); return; }
+      }
       fin = true; hoja.hidden = true; o.si(c, tocado, ri);
     }
     q('#sfIzq').onclick = function () {

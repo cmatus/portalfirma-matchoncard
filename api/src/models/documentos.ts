@@ -209,6 +209,12 @@ export class DocumentosService implements OnModuleInit {
     return null;
   }
 
+  // Al aprobar a mano un intento viejo, el sistema del cliente puede no reconocerlo si solo recuerda el último: el panel lo avisa.
+  async intentosPosteriores(firmanteId: string): Promise<{ total: number; ultimo_en: string } | null> {
+    const r = await this.db.uno(Q.INTENTOS_POSTERIORES, [firmanteId]);
+    return r?.total ? { total: r.total, ultimo_en: r.ultimo_en } : null;
+  }
+
   async aprobarManual(cliente: ClienteAuth, id: string, motivo: string, ip: string, actor: string) {
     const v = await this.validaciones.fila(cliente, id);
     const no = await this.motivoNoAprobable(v);
