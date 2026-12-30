@@ -27,6 +27,8 @@ export const EVENTOS: Record<string, string> = {
   cedula_reverso: 'Foto del reverso',
   cedula_huella: 'Huella de la cédula',
   lectura_cedula: 'Lectura de la cédula',
+  captura_en_espera: '«Capturar ahora» atendido tras esperar',
+  pulgar_diagnostico: 'Por qué no salió el pulgar',
   pulgar_resultado: 'Resultado del pulgar',
   rostro_resultado: 'Resultado del rostro',
   firma_resultado: 'Resultado de la firma',

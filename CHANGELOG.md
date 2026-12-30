@@ -5,6 +5,41 @@ Las versiones vigentes están en [VERSION.md](./VERSION.md).
 
 ---
 
+## [2026-12-30] Captura: la huella en teléfonos Android lentos — WillyQuispeH
+**Rama:** `fix/captura-huella-android-lento`
+**Servicios:** `app` 1.2.2 → 1.2.3 · `app-admin` 1.4.0 → 1.4.1
+
+### app — v1.2.3 (PATCH)
+**Fecha:** 2026-12-30
+**Descripción:** En Android lentos la captura de la huella quedaba detenida cerca de un minuto, «Capturar ahora» no respondía y se llegaba a «Continuar sin huella» sin haber tomado ninguna foto del pulgar.
+
+Archivos modificados:
+- public
+  - `app/public/captura/huella-ritmo.js` [NUEVO]: reglas para teléfonos lentos (cuadros que se piden, foto directa, reverso movido) y `medidor` para la telemetría.
+  - `app/public/captura/telemetria.js` [ACTUALIZADO]: `cedula_reverso` trae `nitidez_foto` y `movida`.
+- legacy
+  - `app/legacy/validacion_3_pasos.html` [ACTUALIZADO]:
+    - `buscarEnReverso`: la huella se busca en la foto del reverso solo si el acercamiento cuesta, y en un worker propio (`callAparte`) que no detiene la captura.
+    - `liveLocate`: una búsqueda a la vez, y no se repite si tarda más de 1,2 s.
+    - «Capturar ahora»: si el motor está ocupado, el toque se guarda y se atiende al liberarse. Evento nuevo `captura_en_espera`.
+    - Pulgar: con cuadros de más de 250 ms se piden 2 seguidos en vez de 4, y si no se logran se toma la foto igual (a los 15 s en teléfonos lentos, a los 45 s en el resto). El umbral de 99 % no cambia.
+    - Si el color no parece piel no se dispara sola: se recuerda tocar «Capturar ahora».
+    - Reverso movido con «Capturar ahora»: se avisa una vez y se pide repetir; la segunda foto se acepta.
+    - Evento nuevo `pulgar_diagnostico` (solo números) cuando no sale la huella. Un Android que resultó lento pasa al perfil «ajustado» para el próximo intento.
+
+### app-admin — v1.4.1 (PATCH)
+**Fecha:** 2026-12-30
+**Descripción:** Nombres de los dos eventos nuevos de telemetría.
+
+Archivos modificados:
+- components
+  - `app-admin/src/components/functional/Telemetria/textos.ts` [ACTUALIZADO]: `captura_en_espera` y `pulgar_diagnostico`.
+
+### Repositorio / infraestructura (sin versión)
+- `DESARROLLO.md` [ACTUALIZADO]: se agrega `huella-ritmo.js` a la lista de módulos de la captura.
+
+---
+
 ## [2026-12-28] Captura: firma sin posición recordada mala, filtro de fotos de huella y aviso de intentos posteriores al aprobar a mano — WillyQuispeH
 **Rama:** `fix/captura-firma-huella-aviso`
 **Servicios:** `api` 1.3.0 → 1.4.0 · `app` 1.2.1 → 1.2.2 · `app-admin` 1.3.0 → 1.4.0
