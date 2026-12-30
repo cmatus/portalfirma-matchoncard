@@ -254,6 +254,19 @@ Pendiente: actualización desde el panel (subir el paquete, con un código de de
 - **Etapa B (en curso):** la búsqueda y el recorte de la firma de la cédula ya están en `public/captura/cedula-firma.js` (`MOCCedula`), y se pueden correr en node junto con `motores/sigengine.js`. Faltan los otros módulos de la aplicación (cédula, rostro, firma dibujada, informe y ZIP, envío), uno por PR. Cada módulo recibe lo que necesita en vez de leer el estado global `S`. Antes, una base de capturas de referencia para comparar puntajes y recortes.
 - **Etapa C:** componentes de Next (fase 2), con el bucle de la cámara en un hook.
 
+### Pruebas de la captura
+
+Recorren la página real con cámara simulada (`app/pruebas/captura/`): links y `/demo` completos, pulgar de otra persona, sin huella, link cerrado, computador y cabeceras. La cédula, la huella, el rostro y la firma se dibujan por código; no hay datos de personas. El motor facial, el lector de texto, la API y el bucket están simulados: nada sale a Internet.
+
+```bash
+cd app
+npx playwright install chromium      # solo la primera vez
+yarn build && yarn prueba:captura    # alrededor de 1 minuto
+yarn prueba:captura:referencia       # guarda una referencia nueva: solo si el cambio de resultados es intencional
+```
+
+Comparan lo que se envía (puntajes, recortes, archivos del ZIP, hashes) con `pruebas/captura/referencia/`. Se corren antes y después de cada paso de la separación. **No miden** la exactitud de la huella ni del rostro, y no reemplazan la prueba en teléfonos reales. El laboratorio (`?prueba=1`) aún no está cubierto: se migra al final.
+
 ## Pendientes conocidos
 
 - Actualización del sistema desde el panel.

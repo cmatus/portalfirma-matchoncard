@@ -1,0 +1,152 @@
+{
+  "archivos": [
+    "SHA256SUMS.txt",
+    "cedula/acercamiento_1.jpg",
+    "cedula/frente.jpg",
+    "cedula/reverso.jpg",
+    "datos.json",
+    "firma/cedula_firma.jpg",
+    "firma/cedula_firma_tinta.png",
+    "firma/firma_1.png",
+    "firma/firma_1_trazos.json",
+    "firma/firma_2.png",
+    "firma/firma_2_trazos.json",
+    "pulgar/fragmento_001_unido.jpg",
+    "pulgar/huella_armada.jpg",
+    "rostro/cedula_rostro.jpg",
+    "rostro/selfie_1.jpg",
+    "rostro/selfie_1_recorte.jpg",
+    "rostro/selfie_2.jpg",
+    "rostro/selfie_2_recorte.jpg",
+    "rostro/selfie_3.jpg",
+    "rostro/selfie_3_recorte.jpg"
+  ],
+  "claves": [
+    "camara",
+    "cedula",
+    "cierreAnticipadoHuella",
+    "consentimiento",
+    "diagnostico",
+    "dispositivo",
+    "fecha",
+    "firma",
+    "funcionesExperimentales",
+    "huellaCedulaDebil",
+    "huellaRechazosPorMotivo",
+    "huellaZoomAutomatico",
+    "iniciado",
+    "motor",
+    "ocr",
+    "perfilDispositivo",
+    "pulgar",
+    "rendimiento",
+    "resultado",
+    "resultadoGlobal",
+    "rostro",
+    "video"
+  ],
+  "resultado": {
+    "global": "Validada con observación",
+    "nivel": "warn",
+    "huella": {
+      "probabilidad": 0,
+      "veredicto": "No coincide",
+      "nivel": "bad",
+      "omitida": false
+    },
+    "rostro": {
+      "probabilidad": 0.9656,
+      "distancia": 0.45,
+      "prueba_de_vida": true,
+      "veredicto": "Coincide",
+      "nivel": "ok"
+    },
+    "firma": {
+      "parecido": 93,
+      "veredicto": "Compatible",
+      "nivel": "ok"
+    },
+    "run_leido": [
+      "12345678-5",
+      "12345678-5"
+    ],
+    "motores": {
+      "huella": "FPEngine 1.6.0",
+      "firma": "SigEngine 1.0.0",
+      "rostro": "face-api 1.7.15"
+    },
+    "dispositivo": {
+      "perfil": "android",
+      "modelo": "Telefono de prueba"
+    }
+  },
+  "cedula": {
+    "calidad": 100,
+    "minucias": 30,
+    "patron": "Arco / sin determinar",
+    "acercamientos": 1,
+    "reversoMovido": false
+  },
+  "ocr": {
+    "frente": {
+      "surnames": "PRUEBA SINTETICA",
+      "names": "PERSONA INVENTADA",
+      "run": "12345678-5",
+      "runValid": true,
+      "raw": "APELLIDOS\nPRUEBA SINTETICA\nNOMBRES\nPERSONA INVENTADA\nRUN 12.345.678-5"
+    },
+    "mrz": {
+      "lines": [
+        "INCHLA000000000000<<<<<<<<<",
+        "12345678<5<<<<<<<<<<<<<<<<<",
+        "PRUEBA<SINTETICA<<PERSONA<INVENTADA<<<"
+      ],
+      "surnames": "PRUEBA SINTETICA",
+      "names": "PERSONA INVENTADA",
+      "run": "12345678-5",
+      "raw": "INCHLA000000000000<<<<<<<<<\n12345678<5<<<<<<<<<<<<<<<<<\nPRUEBA<SINTETICA<<PERSONA<INVENTADA<<<"
+    },
+    "verificacion": {
+      "nameRatio": 1,
+      "nameMatch": true,
+      "runMatch": true
+    }
+  },
+  "huella": {
+    "probabilidad": 0,
+    "veredicto": "No coincide",
+    "evidencia": -13.18,
+    "fragmentos": 1,
+    "dentro": 11,
+    "positivos": 0,
+    "cobertura": 0,
+    "espejo": true,
+    "rotacion": 18.4
+  },
+  "rostro": {
+    "distancia": 0.45,
+    "probabilidad": 0.9656,
+    "veredicto": "Coincide",
+    "vida": true,
+    "pasos": [
+      "parpadeo",
+      "giro"
+    ],
+    "alertas": []
+  },
+  "firma": {
+    "recuadro": {
+      "x": 300,
+      "y": 316,
+      "w": 310,
+      "h": 105
+    },
+    "calidad": 100,
+    "umbral": 0.306,
+    "grosor": 5.29,
+    "parecido": 93,
+    "consistencia": 97,
+    "relativo": 0.96,
+    "veredicto": "Compatible"
+  }
+}
