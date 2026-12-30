@@ -186,7 +186,7 @@
       evento('cedula_firma_frente', { hallada: !!SF.hallada, ajustado: !!SF.ajustado, calidad: SF.calidad != null ? SF.calidad : null,
         ms_rafaga: TT.rafaga != null ? TT.rafaga : null, ms_rostro: TT.rostro != null ? TT.rostro : null, ms_firma: TT.firma != null ? TT.firma : null, ms_analisis: TT.analisis != null ? TT.analisis : null });
     }
-    if (D.back && cambio('back', D.back)) evento('cedula_reverso', { ancho: D.back.w, alto: D.back.h });
+    if (D.back && cambio('back', D.back)) evento('cedula_reverso', { ancho: D.back.w, alto: D.back.h, nitidez_foto: num(D.back.shotSharp), movida: !!D.back.movida });
     if (D.close && cambio('close', D.close)) {
       var c = S.card || {};
       evento('cedula_huella', { intentos: D.close.tries || null, desde_reverso: !!D.close.fromBack, calidad: c.quality != null ? c.quality : null,

@@ -76,7 +76,7 @@ app/
     styles/globals.css            tema de Tailwind (colores y tipografías de MatchOnCard)
     utils/                        api.ts (axios único), config.ts (único acceso a process.env), proxy.ts, captura.ts, formato.ts…
   legacy/validacion_3_pasos.html  interfaz y lógica de la captura (se va achicando: ver «Separación de la captura»)
-  public/captura/                 captura.css · motores/fpengine.js · motores/sigengine.js · telemetria.js · cedula-firma.js · huella-filtro.js
+  public/captura/                 captura.css · motores/fpengine.js · motores/sigengine.js · telemetria.js · cedula-firma.js · huella-filtro.js · huella-ritmo.js
   next.config.ts                  output standalone + cabeceras de seguridad por página
 ```
 
@@ -98,7 +98,7 @@ Reglas del front:
 | `app/src/`                                              | Front en Next.js (estructura abajo)                                                                                                                                                                   |
 | `app/legacy/validacion_3_pasos.html`                    | Interfaz y lógica de la captura. Next la sirve tal cual (`src/app/captura/[token]/route.ts`, `src/app/demo/route.ts`) y carga lo que ya se separó desde `app/public/captura/` |
 | `app/public/captura/motores/`                           | FPEngine (`fpengine.js`, huella) y SigEngine (`sigengine.js`, firma). La página los carga con `<script>` y el worker de la huella con `importScripts` |
-| `app/public/captura/`                                   | `captura.css` (estilos de la captura), `telemetria.js`, `huella-filtro.js` (fotos del pulgar que no se comparan), `cedula-firma.js` (rostro y firma de la cédula: búsqueda, recorte, controles y recuadro ajustable sobre la foto del frente — desde el 16-dic la firma ya no pide acercamiento, en `/demo` y en los links; el laboratorio `?prueba=1` sigue con el acercamiento; en `/demo` la firma sale de la foto del frente y el acercamiento queda de respaldo, se enciende en los links reales con `FIRMA_FRENTE_EN_LINKS`) |
+| `app/public/captura/`                                   | `captura.css` (estilos de la captura), `telemetria.js`, `huella-filtro.js` (fotos del pulgar que no se comparan), `huella-ritmo.js` (huella en teléfonos lentos), `cedula-firma.js` (rostro y firma de la cédula: búsqueda, recorte, controles y recuadro ajustable sobre la foto del frente — desde el 16-dic la firma ya no pide acercamiento, en `/demo` y en los links; el laboratorio `?prueba=1` sigue con el acercamiento; en `/demo` la firma sale de la foto del frente y el acercamiento queda de respaldo, se enciende en los links reales con `FIRMA_FRENTE_EN_LINKS`) |
 | `nginx/`                                                | Configuración de nginx del servidor: un sitio por dominio, TLS, proxy y logs sin tokens                                                                                                               |
 | `deploy/crear-firma.sh`                                 | Creación (una vez) de la CA propia y del certificado de firma en el servidor                                                                                                                          |
 | `experimentos/`                                         | Variantes de prueba que no están en producción (ver su README)                                                                                                                                        |
