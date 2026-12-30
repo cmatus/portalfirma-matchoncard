@@ -9,7 +9,9 @@
     "start": "next start -p 4561",
     "typecheck": "tsc --noEmit",
     "postman": "node scripts/generar-postman.js",
-    "postman:dev": "node scripts/generar-postman.js dev"
+    "postman:dev": "node scripts/generar-postman.js dev",
+    "prueba:captura": "playwright test",
+    "prueba:captura:referencia": "node pruebas/captura/actualizar-referencia.mjs"
   },
   "dependencies": {
     "axios": "1.18.0",
@@ -20,10 +22,12 @@
     "zustand": "5.0.8"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.1",
     "@tailwindcss/postcss": "4.1.14",
     "@types/node": "20.19.19",
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
+    "jszip": "3.10.1",
     "tailwindcss": "4.1.14",
     "typescript": "5.9.3"
   }

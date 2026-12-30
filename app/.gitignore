@@ -6,3 +6,6 @@ out
 tsconfig.tsbuildinfo
 next-env.d.ts
 coverage
+
+# pruebas de la captura: trazas y capturas de pantalla
+.pruebas

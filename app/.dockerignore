@@ -9,3 +9,6 @@ coverage
 .vscode
 .idea
 tsconfig.tsbuildinfo
+pruebas
+.pruebas
+playwright.config.mjs

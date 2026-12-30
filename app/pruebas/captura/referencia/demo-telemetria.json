@@ -1,0 +1,82 @@
+{
+  "pasos": [
+    "cedula_frente",
+    "cedula_reverso",
+    "cedula_huella",
+    "pulgar",
+    "rostro",
+    "firma",
+    "resultado"
+  ],
+  "campos": {
+    "cedula_frente": [
+      "alto",
+      "ancho",
+      "nitidez",
+      "nitidez_foto"
+    ],
+    "cedula_firma_frente": [
+      "ajustado",
+      "calidad",
+      "hallada",
+      "ms_analisis",
+      "ms_firma",
+      "ms_rafaga",
+      "ms_rostro"
+    ],
+    "cedula_reverso": [
+      "alto",
+      "ancho",
+      "movida",
+      "nitidez_foto"
+    ],
+    "cedula_huella": [
+      "calidad",
+      "debil",
+      "desde_reverso",
+      "intentos",
+      "patron",
+      "puntos"
+    ],
+    "lectura_cedula": [
+      "estado",
+      "run_leido"
+    ],
+    "pulgar_resultado": [
+      "aceptados",
+      "cobertura",
+      "coinciden",
+      "fotogramas",
+      "motivo",
+      "ms",
+      "omitido",
+      "probabilidad",
+      "rechazos",
+      "revisados"
+    ],
+    "rostro_resultado": [
+      "alertas",
+      "desafios",
+      "distancia",
+      "fotos",
+      "nivel",
+      "probabilidad",
+      "prueba_de_vida",
+      "rostros_cedula"
+    ],
+    "firma_resultado": [
+      "fuente",
+      "intentos",
+      "nivel",
+      "parecido"
+    ],
+    "resultado": [
+      "firma",
+      "huella",
+      "ms_total",
+      "nivel",
+      "rostro",
+      "texto"
+    ]
+  }
+}
