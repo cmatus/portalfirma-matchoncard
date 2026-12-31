@@ -254,6 +254,12 @@ Pendiente: actualización desde el panel (subir el paquete, con un código de de
 - **Etapa B (en curso):** la búsqueda y el recorte de la firma de la cédula ya están en `public/captura/cedula-firma.js` (`MOCCedula`), y se pueden correr en node junto con `motores/sigengine.js`. Faltan los otros módulos de la aplicación (cédula, rostro, firma dibujada, informe y ZIP, envío), uno por PR. Cada módulo recibe lo que necesita en vez de leer el estado global `S`. Antes, una base de capturas de referencia para comparar puntajes y recortes.
 - **Etapa C:** componentes de Next (fase 2), con el bucle de la cámara en un hook.
 
+### Librerías y CSP de la captura
+
+La captura no carga nada desde CDN: `app/scripts/copiar-librerias-captura.mjs` copia las librerías desde `node_modules` a `public/captura/librerias/` (fuera de git) en `yarn dev` y `yarn build`. Van bajo `/captura/` porque es lo único que nginx reenvía a la app en `api.matchoncard.cl`. Para subir una versión, cambia `package.json` y la ruta en la página.
+
+La CSP está en `app/src/utils/captura.ts`. La evidencia solo se puede subir a `CAPTURA_ORIGEN_SUBIDA` (por defecto `https://*.r2.cloudflarestorage.com`). Si cambia el almacenamiento, hay que cambiar esa variable en `app/.env` o los envíos fallarán. Conviene acotarla a la cuenta: `https://*.<account_id>.r2.cloudflarestorage.com`.
+
 ### Pruebas de la captura
 
 Recorren la página real con cámara simulada (`app/pruebas/captura/`): links y `/demo` completos, pulgar de otra persona, sin huella, link cerrado, computador y cabeceras. La cédula, la huella, el rostro y la firma se dibujan por código; no hay datos de personas. El motor facial, el lector de texto, la API y el bucket están simulados: nada sale a Internet.

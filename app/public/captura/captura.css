@@ -1,3 +1,7 @@
+/* IBM Plex servida desde este sitio (la copia scripts/copiar-librerias-captura.mjs) */
+@font-face { font-family: "IBM Plex Sans"; src: url(/captura/librerias/fuentes/ibm-plex-sans-latin-var.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: "IBM Plex Mono"; src: url(/captura/librerias/fuentes/ibm-plex-mono-latin-400.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "IBM Plex Mono"; src: url(/captura/librerias/fuentes/ibm-plex-mono-latin-500.woff2) format("woff2"); font-weight: 500; font-display: swap; }
   :root {
     color-scheme: dark;
     --bg: #222324; --surface: #2A2B2D; --sunken: #1D1E20; --deep: #191A1C; --line: #36383B; --line-2: #46494D;
