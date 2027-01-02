@@ -7,6 +7,8 @@
 //
 // Se compila aparte (public/captura/telemetria.js) y se carga primero, para registrar también los errores de los demás
 // scripts. Cuando la captura pase a componentes, cada uno llamará a evento() y el «adaptador legacy» se borra.
+import { nombrePaso } from './estado';
+
 type Datos = Record<string, any>;
 interface Evento { tipo: string; paso: string | null; en: string; t_ms: number; datos: Datos | null }
 /** Lo que entrega la página legacy para leer su estado. */
@@ -137,21 +139,6 @@ document.addEventListener('click', function (e) {
 // ───────── adaptador legacy: lee el estado de validacion_3_pasos.html ─────────
 // Se borra cuando la captura pase a componentes (cada uno llamará a evento()).
 let L: Fuentes | null = null, pasoActual: string | null = 'inicio', pasoDesde = Date.now(), visto: Datos = {};
-let FASES_CEDULA: Record<string, string> = { front: 'cedula_frente', sig: 'cedula_firma', back: 'cedula_reverso', close: 'cedula_huella' };
-function pasoDe(S: any) {
-  let m = S.mode || 'home';
-  if (m === 'home') return 'inicio';
-  if (m === 'starting') return 'iniciando_camara';
-  if (m === 'card-done') return 'cedula_lista';
-  if (m === 'card' || m.indexOf('card-') === 0) return FASES_CEDULA[S.cp && S.cp.phase] || 'cedula_frente';
-  if (m.indexOf('finger') === 0) return m === 'finger-done' ? 'pulgar_procesando' : 'pulgar';
-  if (m.indexOf('face') === 0) return 'rostro';
-  if (m === 'sig') return 'firma';
-  if (m === 'result') return 'resultado';
-  if (m === 'final') return 'final';
-  if (m === 'lab') return 'laboratorio';
-  return txt(m, 30);
-}
 function cambio(clave: string, valor: unknown): boolean { if (visto[clave] === valor) return false; visto[clave] = valor; return true; }
 // visible = ni él ni un contenedor tiene [hidden] (offsetParent no sirve: la cámara usa position:fixed)
 function textoDe(sel: string) { let el = document.querySelector(sel); return el && !el.closest('[hidden]') ? txt(el.textContent, 200) : null; }
@@ -160,7 +147,7 @@ function revisar() {
   let S: any; try { S = L!.estado(); } catch (e) { return; }
   if (!S) return;
   // paso
-  let p = pasoDe(S);
+  let p = nombrePaso(S);
   if (p !== pasoActual) {
     let antes = pasoActual, ms = Date.now() - pasoDesde;
     pasoActual = p; pasoDesde = Date.now();

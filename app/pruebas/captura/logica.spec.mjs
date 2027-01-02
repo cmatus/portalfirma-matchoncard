@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 
 // Las decisiones de la captura (src/captura/), tal como las usa la página: el archivo ya compilado.
 const cargar = () => { const w = {}; new Function('window', readFileSync(new URL('../../public/captura/logica.js', import.meta.url), 'utf8'))(w); return w; };
-const { MOCLogica: L, MOCRitmo: R, MOCHuella: H } = cargar();
+const { MOCLogica: L, MOCRitmo: R, MOCHuella: H, MOCEstado: E } = cargar();
 const ok = { text: 'Coincide', level: 'ok' }, mal = { text: 'No coincide', level: 'bad' }, duda = { text: 'No concluyente', level: 'warn' };
 
 test('regla de decisión: 2 de 3 factores', () => {
@@ -55,4 +55,25 @@ test('cámara: cuándo un cuadro sirve y si hay una tarjeta en el marco', async 
   expect(L.cardEdges(imagen((x, y) => (x > 15 && x < 225 && y > 12 && y < 138 ? 0.8 : 0.2))).sides).toBe(4);
   expect(L.cardEdges(imagen(() => 0.5)).sides).toBe(0);
   expect(await L.sha256('abc')).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+});
+
+test('estado: qué paso sigue y a dónde vuelve cada botón', () => {
+  const S = E.estadoNuevo(), sigue = () => E.pasoSiguiente(S), orden = [sigue()];
+  S.best = {}; orden.push(sigue()); S.face.result = {}; orden.push(sigue()); S.sig.result = {}; orden.push(sigue());
+  expect(orden).toEqual(['pulgar', 'rostro', 'firma', 'resultado']);
+  expect(E.salidaDeFirma(S)).toBe('resultado');
+  S.face.result = null; expect([sigue(), E.salidaDeFirma(S)]).toEqual(['rostro', 'inicio']);   // repetir solo el rostro no pide lo demás
+  const volver = (mode, card = {}) => E.pasoAnterior({ mode, card });
+  expect(['card', 'finger', 'finger-pause', 'face-wait', 'face', 'face-done'].map((m) => volver(m))).toEqual(['inicio', 'cedula', 'inicio', 'pulgar', 'pulgar', 'pulgar']);
+  expect(volver('finger', null)).toBe('inicio');
+  expect([E.pasoSiguiente({ ...S, prueba: {} }), E.pasoAnterior({ mode: 'finger', card: {}, prueba: {} }), E.salidaDeFirma({ ...S, prueba: {} })]).toEqual(Array(3).fill('laboratorio'));
+});
+
+test('estado: cada validación parte limpia, y seguir sin huella no la aprueba', () => {
+  const a = E.estadoNuevo(), b = E.estadoNuevo();
+  a.sig.tries.push(1); a.doc.ocr.status = 'listo'; a.attempts.push(1);
+  expect([b.sig.tries, b.doc.ocr.status, b.attempts, b.mode]).toEqual([[], 'pendiente', [], 'home']);
+  expect([E.rostroEnCurso({}, 0.49).order, E.rostroEnCurso({}, 0.5).order]).toEqual([['blink', 'turn'], ['turn', 'blink']]);
+  const O = E.pulgarOmitido('omitida_por_usuario', 3);
+  expect([L.veredictoGlobal(O.verdict, ok, ok).level, L.veredictoGlobal(O.verdict, ok, mal).level]).toEqual(['warn', 'bad']);
 });

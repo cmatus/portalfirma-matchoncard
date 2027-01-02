@@ -309,9 +309,11 @@
   // decisiones, lectura de la cédula, mediciones y cifrado: src/captura/ (TypeScript)
   const { verdictOf, cmpVerdict, pct, FACE_T, faceP, faceVerdict, levelOf, veredictoGlobal, norm, parseFront, parseMRZ, cruzar, nombreLeido,
     docGate, gatePhoto, PERIODO_MIN, isSkin, thumbNcc, cardEdges, printScore, gammaImg, stretchImg, dist, faceCrop, dd, earOf, eyeBoxesOf, contrasteOjo, sha256, manifestFor, cifrar, colorCentro, soloOvalo, compararPulgarSubido } = window.MOCLogica;
+  // qué se guarda y qué paso sigue: src/captura/estado.ts
+  const { estadoNuevo, documentoNuevo, rostroNuevo, firmaNueva, crudoNuevo, cedulaEnCurso, pulgarEnCurso, rostroEnCurso, pulgarOmitido, pasoSiguiente, pasoAnterior, salidaDeFirma, usaCamara } = window.MOCEstado;
 
   // ───────── estado ─────────
-  const S = { mode: 'home', stream: null, track: null, card: null, attempts: [], best: null, busy: false };
+  const S = estadoNuevo();
   const video = $('#video'), ov = $('#ov'), og = ov.getContext('2d');
   const grabC = document.createElement('canvas'), grabG = grabC.getContext('2d', { willReadFrequently: true });
 
@@ -470,7 +472,6 @@
 
   // ───────── paso 1: cédula en 3 fases (frente → reverso → acercamiento a la huella) ─────────
   const CARD = { frontStable: 4, backStable: 3, closeStable: 2, closeMaxTries: 4, closeFallbackAfter: 25 };
-  S.doc = { front: null, back: null, close: null, ocr: { front: null, mrz: null, check: null, status: 'pendiente' } };
   function closeGuide(G) { const w = G.sw * 0.62, h = w * 1.25; return { x: (G.sw - w) / 2, y: G.sh * 0.42 - h / 2, w, h }; }
   function setPhaseUI(k, state, img) {
     const el = document.querySelector(`.ph[data-k="${k}"]`); if (!el) return;
@@ -487,14 +488,14 @@
     await useCamera('environment'); await setLight(false); lightButton(false); $('#flip').hidden = true;
     $('#scanRow').hidden = true; $('#finishScan').hidden = true; $('#manual').hidden = false; $('#phases').hidden = false; $('#yoCam').hidden = true;
     S.yo = null; renderYo();   // validación nueva: la tira del paso «Tú» parte vacía
-    S.doc = { front: null, back: null, close: null, ocr: { front: null, mrz: null, check: null, status: 'pendiente' } };
+    S.doc = documentoNuevo();
     ['front', 'sig', 'back', 'close'].forEach((k) => setPhaseUI(k, 'todo'));
-    S.raw = { started: new Date().toISOString(), closeups: [], fragments: [], ua: navigator.userAgent };
-    S.cp = { phase: 'front', last: 0, busy: false, stable: 0, prev: null, box: null, boxV: null, best: null, tries: 0, t0: performance.now() };
+    S.raw = crudoNuevo();
+    S.cp = cedulaEnCurso();
     $('#sheet').hidden = true; $('#camBottom').hidden = false; progress(0); chips([]);
     enterPhase('front');
     ocrWarmup(); faceLoad().catch(() => {});
-    S.face = { card: null, result: null, status: 'pendiente' }; S.sig = { box: null, boxAuto: false, ref: null, refInfo: null, tries: [], result: null, status: 'pendiente' };
+    S.face = rostroNuevo(); S.sig = firmaNueva();
     S.mode = 'card';
   }
   const fasesCedula = () => (window.MOCCedula?.firmaDelFrente() ? 3 : 4);   // sin acercamiento a la firma: frente, reverso, huella
@@ -857,8 +858,7 @@
     await call('frameStart', { photo });
     S.attempts = []; S.best = null;
     if (S.raw) { S.raw.fragments = []; try { S.raw.video = S.track.getSettings(); } catch (e) {} }
-    S.fp = { lastAssess: 0, lastFilter: 0, lastCap: 0, thumb: null, marks: null, busy: false, state: null, t0: performance.now(),
-      cov: 0, patches: 0, tried: 0, rejects: 0, preview: null, interim: null, flashBad: 0, photo, ready: 0, shotAt: 0, medidor: window.MOCRitmo.medidor() };
+    S.fp = pulgarEnCurso(photo, window.MOCRitmo.medidor());
     $('#camTitle').textContent = photo ? 'Foto de tu pulgar' : 'Escanea tu pulgar'; $('#camSub').textContent = photo ? 'Paso 2 de 2 · Tú · la foto se toma sola' : 'Paso 2 de 2 · Tú · recorre la yema con la cámara';
     $('#phases').hidden = true; $('#yoCam').hidden = false; yoEstado('finger', 'now', null);
     $('#flip').hidden = !photo; lightButton(true); await setLight(labAj('linterna', true));
@@ -1149,12 +1149,12 @@
   });
 
   function loop(now) {
-    if (S.mode === 'home' || S.mode === 'result' || S.mode === 'final' || S.mode === 'sig' || S.mode === 'lab') { S.looping = false; return; }
+    if (!usaCamara(S.mode)) { S.looping = false; return; }
     requestAnimationFrame(loop);
     zoomSync();
     if (!video.videoWidth) return;
     sizeOverlay(); const G = geo();
-    if (S.mode === 'card' || S.mode === 'card-busy') { if (!S.perf.drawEvery || now - S.perf.lastDraw >= S.perf.drawEvery) { S.perf.lastDraw = now; drawCardOverlay(G); } if (S.mode === 'card') tickCard(G, now); }
+    if (S.mode === 'card') { if (!S.perf.drawEvery || now - S.perf.lastDraw >= S.perf.drawEvery) { S.perf.lastDraw = now; drawCardOverlay(G); } tickCard(G, now); }
     else if (S.mode === 'card-done') { og.clearRect(0, 0, G.sw, G.sh); }
     else if (S.mode === 'finger') tickFinger(G, now);
     else if (S.mode === 'finger-done') drawFingerOverlay(G, fingerGuide(G));
@@ -1378,9 +1378,7 @@
   //   · Firma: la firma impresa en el frente de la cédula contra 2 firmas dibujadas con el dedo.
   //     Motor propio SigEngine (rasgos que se conservan al firmar con el dedo).
   const SE = window.SigEngine;
-  S.face = { card: null, result: null, status: 'pendiente' };
   $('#consent').addEventListener('change', () => { if ($('#consent').checked) faceLoad().catch(() => {}); });
-  S.sig = { box: null, boxAuto: false, ref: null, refInfo: null, tries: [], result: null, status: 'pendiente' };
 
   // ───────── carga del motor facial ─────────
   const FACE = { ready: null };
@@ -1697,9 +1695,7 @@
     say('Cargando el motor facial…');
     let fa; try { fa = await faceLoad(); } catch (e) { say('No se pudo cargar el motor facial. Revisa la conexión.', 'bad'); throw e; }
     if (!S.face.card && S.doc.frontCanvas) { say('Buscando el rostro en la cédula…'); try { S.face.card = await faceFrom(S.doc.frontCanvas) || await window.MOCCedula?.rostroRespaldo(S.doc.frontCanvas, faceCrop) || null; } catch (e) {} }
-    const order = Math.random() < 0.5 ? ['blink', 'turn'] : ['turn', 'blink'];
-    S.fc = { fa, last: 0, busy: false, phase: 'center', stable: 0, order, done: [], shots: [], ear0: 0, blinkLow: false, turned: false, t0: performance.now(), pts: null, yawSeen: 0, evts: [],
-      eyes: null, eyeHist: [], closedAt: 0, mouthOpen: false };
+    S.fc = rostroEnCurso(fa);
     S.face.result = null;
     say('Ubica tu cara dentro del óvalo');
     S.mode = 'face';
@@ -2049,11 +2045,12 @@
   // ───────── secuencia de pasos y resultado consolidado ─────────
   function nextStep() {
     fingerProfileOff();   // termina la huella: se reanudan las tareas de fondo
-    if (S.prueba) { labDone(); return; }   // laboratorio: un solo punto
-    if (!S.best) { if (!S.looping) begin(startFinger); else startFinger().catch(camError); return; }   // se repitió el pulgar desde la firma
-    if (!S.face.result) { if (!S.looping) begin(startFace); else startFace().catch(camError); return; }
-    if (!S.sig.result) { startSig(false); return; }
-    finish();
+    const paso = pasoSiguiente(S);
+    if (paso === 'laboratorio') { labDone(); return; }   // un solo punto
+    if (paso === 'firma') { startSig(false); return; }
+    if (paso === 'resultado') { finish(); return; }
+    const abrir = paso === 'pulgar' ? startFinger : startFace;
+    if (!S.looping) begin(abrir); else abrir().catch(camError);
   }
   function overall() {
     return veredictoGlobal(S.best ? (S.best.verdict || verdictOf(S.best.joint)) : null, S.face.result ? S.face.result.verdict : null, S.sig.result ? S.sig.result.verdict : null);
@@ -2086,7 +2083,7 @@
   }
   $('#retryFace').addEventListener('click', () => { S.face.result = null; begin(startFace); });
   $('#retrySig').addEventListener('click', () => { S.sig.result = null; startSig(); });
-  $('#sigBack').addEventListener('click', () => { if (S.prueba) { labVolver(); return; } if (S.best && S.face.result) { if (S.sig.result) finish(); else { S.mode = 'home'; show('home'); } } else { S.mode = 'home'; show('home'); } });
+  $('#sigBack').addEventListener('click', () => { const a = salidaDeFirma(S); if (a === 'laboratorio') labVolver(); else if (a === 'resultado') finish(); else { S.mode = 'home'; show('home'); } });
 
   // huella digital SHA-256 de cada archivo del paquete de evidencia
   function extrasForZip(zip) {
@@ -2585,9 +2582,7 @@
   }
   function skipFinger(motivo) {
     const F = S.fp || {};
-    S.best = { skipped: true, motivo, tried: F.tried || 0, tpl: null, match: null, mosaic: null,
-      joint: { P: 0, agree: 0, fragments: F.patches || 0, positive: 0, inside: 0, evidence: 0, coverage: 0, mirror: false, polarity: 1, rotationDeg: 0, alternatives: [], per: [], outlines: [] },
-      verdict: { text: 'No capturada', level: 'warn' } };
+    S.best = pulgarOmitido(motivo, F.tried || 0, F.patches || 0);
     S.attempts = [S.best]; S.mode = 'finger-done'; uxFingerOff();
     yoEstado('finger', 'skip', null);
     nextStep();
@@ -2815,9 +2810,10 @@
   $('#start').addEventListener('click', () => { if (!S.consent) return; begin(startCard); });
   $('#back').addEventListener('click', () => {
     clearInterval(S.cdTimer);
-    if (S.prueba) { labVolver(); return; }
-    if (S.mode === 'finger' && S.card) { startCard().catch(camError); return; }
-    if ((S.mode === 'face' || S.mode === 'face-done' || S.mode === 'face-wait') && S.card) { S.fc = null; startFinger().catch(camError); return; }
+    const paso = pasoAnterior(S);
+    if (paso === 'laboratorio') { labVolver(); return; }
+    if (paso === 'cedula') { startCard().catch(camError); return; }
+    if (paso === 'pulgar') { S.fc = null; startFinger().catch(camError); return; }
     S.mode = 'home'; $('#cam').classList.remove('screenlight'); closeCamera(); show('home');
   });
   $('#useBack').addEventListener('click', async () => {
@@ -2857,7 +2853,6 @@
   document.addEventListener('pointerdown', (e) => { const b = e.target.closest('.btn'); if (b && !b.disabled) { b.classList.add('pulsado'); setTimeout(() => b.classList.remove('pulsado'), 160); } });
   $('#retryFinger').addEventListener('click', () => begin(startFinger));
   $('#restart').addEventListener('click', () => { S.card = null; S.best = null; S.overall = null; begin(startCard); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && S.stream) { S.resume = S.mode; } });
 
   // respaldo con fotos
   function imgToGray(file, maxDim) {
@@ -2936,10 +2931,10 @@
   const labFalta = (P) => (P.necesita || []).filter((r) => !LAB.refs[r]);
   // estado limpio, igual al que deja startCard (los puntos «Tú» no pasan por la cédula)
   function labState() {
-    S.doc = { front: null, back: null, close: null, ocr: { front: null, mrz: null, check: null, status: 'pendiente' } };
-    S.face = { card: null, result: null, status: 'pendiente' };
-    S.sig = { box: null, boxAuto: false, ref: null, refInfo: null, tries: [], result: null, status: 'pendiente' };
-    S.raw = { started: new Date().toISOString(), closeups: [], fragments: [], ua: navigator.userAgent };
+    S.doc = documentoNuevo();
+    S.face = rostroNuevo();
+    S.sig = firmaNueva();
+    S.raw = crudoNuevo();
   }
   // si al punto le falta una referencia de la cédula, primero se toma esa y después se sigue con él (LAB.sigue)
   async function labStart(k) {
