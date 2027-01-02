@@ -265,6 +265,7 @@ En `app/src/captura/`:
 - `cedula-firma.ts`, `cedula-controles.ts`, `firma-hoja.ts`: ubicar la firma, controles del frente y hoja para confirmarla.
 - `huella-manejador.ts` (análisis), `huella-motor.ts` (conexión y respaldo en la página), `huella-worker.ts` (worker), `huella-ritmo.ts` (teléfonos lentos), `huella-filtro.ts` (fotos que no se comparan).
 - `medidas.ts`: si un cuadro sirve, bordes de la tarjeta, rostro y ojos.
+- `foto-subida.ts`: comparar una foto subida del pulgar (solo `/demo`).
 - `evidencia.ts`: hashes y cifrado. `telemetria.ts`: registro de pasos. `motores.ts`: tipos de los motores.
 
 `app/scripts/compilar-captura.mjs` los compila a `public/captura/` (fuera de git) en `yarn dev` y `yarn build`; `pagina.ts` los entrega a la página como `MOCLogica`, `MOCCedula`, `MOCMotor`, `MOCRitmo` y `MOCHuella`. Mientras se edita, `yarn captura:observar` recompila al guardar. Los componentes de Next importarán los módulos directo.

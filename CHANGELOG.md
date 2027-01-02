@@ -5,6 +5,27 @@ Las versiones vigentes están en [VERSION.md](./VERSION.md).
 
 ---
 
+## [2027-01-02] Captura: la foto subida del pulgar vuelve a funcionar — WillyQuispeH
+**Rama:** `fix/captura-foto-subida-pulgar`
+**Servicios:** `app` 1.3.2 → 1.3.3
+
+### app — v1.3.3 (PATCH)
+**Fecha:** 2027-01-02
+**Descripción:** En «Sin cámara en vivo», comparar una foto subida del pulgar fallaba siempre: pedía una operación que el motor no tiene. Ahora se compara igual que la foto de la cámara. La opción queda solo en `/demo`: en los links se oculta, porque una foto de la galería no prueba que el dedo esté presente.
+
+Archivos modificados:
+- captura
+  - `app/src/captura/foto-subida.ts` [NUEVO]: `compararPulgarSubido`, con los mismos filtros y umbral que la cámara.
+  - `app/src/captura/medidas.ts` [ACTUALIZADO]: `colorCentro` y `soloOvalo`, que estaban en la página.
+  - `app/src/captura/motores.ts`, `app/src/captura/pagina.ts` [ACTUALIZADO]: conexión del módulo nuevo.
+- legacy
+  - `app/legacy/validacion_3_pasos.html` [ACTUALIZADO]: usa el módulo; en los links se oculta «Sin cámara en vivo» y el error de la cámara ya no la sugiere.
+- tests
+  - `app/pruebas/captura/foto-subida.spec.mjs` [NUEVO]: titular, otra persona, sin dedo y opción oculta en los links.
+  - `app/pruebas/captura/recorridos.spec.mjs`, `app/pruebas/captura/navegador.js` [ACTUALIZADO]: la prueba «sin dedo» espera a que el video muestre la escena nueva.
+
+---
+
 ## [2027-01-02] Captura: la lógica en TypeScript (paso 3 de 8) — WillyQuispeH
 **Rama:** `refactor/captura-logica-typescript`
 **Servicios:** `app` 1.3.1 → 1.3.2
