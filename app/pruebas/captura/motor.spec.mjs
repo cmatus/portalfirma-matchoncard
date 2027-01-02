@@ -1,6 +1,6 @@
 import { RUTAS, expect, test } from './entorno.mjs';
 
-// El motor de la huella (public/captura/huella-motor.js): en el worker y, si el navegador no lo permite, en la página.
+// El motor de la huella (src/captura/huella-motor.ts): en el worker y, si el navegador no lo permite, en la página.
 const usarMotor = (page) => page.evaluate(async () => {
   // surcos en círculos sobre fondo liso: alcanza para que el localizador encuentre algo
   const w = 420, h = 420, data = new Float32Array(w * h).fill(0.8);
@@ -12,10 +12,10 @@ const usarMotor = (page) => page.evaluate(async () => {
 
 test('motor de la huella: el worker y el respaldo en la página dan lo mismo', async ({ captura, context }) => {
   const { page } = captura;
-  const cabeceras = (await page.request.get('/captura/huella-motor.js')).headers();
+  const cabeceras = (await page.request.get('/captura/huella-worker.js')).headers();
   expect(cabeceras['content-security-policy']).toBe("default-src 'none'; script-src 'self'");
   await page.goto(RUTAS.demo);
-  await expect.poll(() => page.workers().map((w) => new URL(w.url()).pathname)).toContain('/captura/huella-motor.js');
+  await expect.poll(() => page.workers().map((w) => new URL(w.url()).pathname)).toContain('/captura/huella-worker.js');
   const worker = await usarMotor(page);
   expect(worker.huella.box).not.toBeNull();
   expect(worker.aparte).toEqual(worker.huella);

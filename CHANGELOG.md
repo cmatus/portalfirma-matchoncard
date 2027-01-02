@@ -5,6 +5,44 @@ Las versiones vigentes están en [VERSION.md](./VERSION.md).
 
 ---
 
+## [2027-01-02] Captura: la lógica en TypeScript (paso 3 de 8) — WillyQuispeH
+**Rama:** `refactor/captura-logica-typescript`
+**Servicios:** `app` 1.3.1 → 1.3.2
+
+### app — v1.3.2 (PATCH)
+**Fecha:** 2027-01-02
+**Descripción:** La lógica de la captura pasa a TypeScript en `src/captura/`, en módulos que después usarán los componentes de Next. Mismos umbrales, textos y resultados.
+
+Archivos modificados:
+- captura
+  - `app/src/captura/veredictos.ts` [NUEVO]: veredicto de la huella, del rostro y regla de 2 de 3 factores.
+  - `app/src/captura/cedula-texto.ts` [NUEVO]: nombre y RUN desde el OCR, MRZ y cruce del frente con el reverso.
+  - `app/src/captura/medidas.ts` [NUEVO]: si un cuadro sirve, bordes de la tarjeta, recorte del rostro y ojos.
+  - `app/src/captura/evidencia.ts` [NUEVO]: hashes, manifiesto y cifrado de la evidencia.
+  - `app/src/captura/motores.ts` [NUEVO]: tipos de FPEngine y SigEngine. Los motores no cambian.
+  - `app/public/captura/cedula-firma.js` → `app/src/captura/cedula-firma.ts`, `cedula-controles.ts`, `firma-hoja.ts` [RENOMBRADO]: separado en ubicar la firma, controles del frente y hoja para confirmarla.
+  - `app/public/captura/huella-motor.js` → `app/src/captura/huella-manejador.ts`, `huella-motor.ts`, `huella-worker.ts` [RENOMBRADO]: separado en análisis, conexión y worker. Se quitan las operaciones `scan*`, que ya nadie usaba.
+  - `app/public/captura/telemetria.js` → `app/src/captura/telemetria.ts` [RENOMBRADO]
+  - `app/public/captura/huella-ritmo.js` → `app/src/captura/huella-ritmo.ts` [RENOMBRADO]
+  - `app/public/captura/huella-filtro.js` → `app/src/captura/huella-filtro.ts` [RENOMBRADO]
+  - `app/src/captura/pagina.ts` [NUEVO]: puente con la página HTML; se borra junto con ella.
+- legacy
+  - `app/legacy/validacion_3_pasos.html` [ACTUALIZADO]: usa los módulos compilados. Baja de 3.389 a 3.220 líneas.
+- scripts
+  - `app/scripts/compilar-captura.mjs` [NUEVO]: compila `src/captura/` a `logica.js`, `telemetria.js` y `huella-worker.js` antes de `dev` y `build`.
+- config
+  - `app/package.json`, `app/yarn.lock` [ACTUALIZADO]: `esbuild` (solo para compilar), `captura:preparar` y `captura:observar`.
+  - `app/next.config.ts` [ACTUALIZADO]: la CSP del worker apunta a `huella-worker.js`.
+  - `app/.gitignore` [ACTUALIZADO]: se ignoran los tres archivos generados.
+- tests
+  - `app/pruebas/captura/logica.spec.mjs` [NUEVO]: regla de 2 de 3, umbrales, RUN, MRZ, teléfonos lentos y controles de la cámara.
+  - `app/pruebas/captura/motor.spec.mjs` [ACTUALIZADO]: nueva ruta del worker.
+
+### Repositorio / infraestructura (sin versión)
+- `DESARROLLO.md` [ACTUALIZADO]: dónde está la lógica de la captura y cómo se compila.
+
+---
+
 ## [2027-01-02] Captura: el motor de la huella en su propio archivo (paso 2 de 8) — WillyQuispeH
 **Rama:** `refactor/captura-worker-huella`
 **Servicios:** `app` 1.3.0 → 1.3.1
