@@ -5,6 +5,36 @@ Las versiones vigentes están en [VERSION.md](./VERSION.md).
 
 ---
 
+## [2027-01-02] Captura: las decisiones en TypeScript (paso 3 de 8, primera parte) — WillyQuispeH
+**Rama:** `refactor/captura-logica-typescript`
+**Servicios:** `app` 1.3.1 → 1.3.2
+
+### app — v1.3.2 (PATCH)
+**Fecha:** 2027-01-02
+**Descripción:** Los veredictos, la lectura de la cédula y el ritmo de la huella pasan a TypeScript, en módulos que después usarán los componentes de Next. Mismos umbrales, textos y resultados.
+
+Archivos modificados:
+- captura
+  - `app/src/captura/veredictos.ts` [NUEVO]: veredicto de la huella, del rostro y regla de 2 de 3 factores (`veredictoGlobal`).
+  - `app/src/captura/cedula-texto.ts` [NUEVO]: nombre y RUN desde el OCR, MRZ y cruce del frente con el reverso.
+  - `app/public/captura/huella-ritmo.js` → `app/src/captura/huella-ritmo.ts` [RENOMBRADO]: pasa a TypeScript.
+  - `app/public/captura/huella-filtro.js` → `app/src/captura/huella-filtro.ts` [RENOMBRADO]: pasa a TypeScript.
+  - `app/src/captura/pagina.ts` [NUEVO]: puente con la página HTML; se borra junto con ella.
+- legacy
+  - `app/legacy/validacion_3_pasos.html` [ACTUALIZADO]: usa `logica.js`. Baja de 3.389 a 3.317 líneas.
+- scripts
+  - `app/scripts/compilar-captura.mjs` [NUEVO]: compila `src/captura/` a `public/captura/logica.js` antes de `dev` y `build`.
+- config
+  - `app/package.json`, `app/yarn.lock` [ACTUALIZADO]: `esbuild` (solo para compilar), `captura:preparar` y `captura:observar`.
+  - `app/.gitignore` [ACTUALIZADO]: se ignora `public/captura/logica.js`, que es generado.
+- tests
+  - `app/pruebas/captura/logica.spec.mjs` [NUEVO]: regla de 2 de 3, umbrales, RUN, MRZ y teléfonos lentos.
+
+### Repositorio / infraestructura (sin versión)
+- `DESARROLLO.md` [ACTUALIZADO]: dónde está la lógica de la captura y cómo se compila.
+
+---
+
 ## [2027-01-02] Captura: el motor de la huella en su propio archivo (paso 2 de 8) — WillyQuispeH
 **Rama:** `refactor/captura-worker-huella`
 **Servicios:** `app` 1.3.0 → 1.3.1

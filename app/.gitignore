@@ -12,3 +12,6 @@ coverage
 
 # librerías de la captura: las copia scripts/copiar-librerias-captura.mjs al compilar
 public/captura/librerias
+
+# lógica de la captura compilada desde src/captura/ (scripts/compilar-captura.mjs)
+public/captura/logica.js

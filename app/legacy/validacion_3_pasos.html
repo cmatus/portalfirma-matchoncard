@@ -16,8 +16,7 @@
 </script>
 <script src="/captura/telemetria.js"></script>
 <script src="/captura/cedula-firma.js"></script>
-<script src="/captura/huella-filtro.js"></script>
-<script src="/captura/huella-ritmo.js"></script>
+<script src="/captura/logica.js"></script>
 <link rel="stylesheet" href="/captura/captura.css">
 </head>
 <body>
@@ -309,6 +308,8 @@
 
   // el análisis de la huella corre en un worker: public/captura/huella-motor.js
   const { call, callAparte } = window.MOCMotor.conectar(E);
+  // decisiones y lectura de la cédula: src/captura/ (TypeScript)
+  const { verdictOf, cmpVerdict, pct, FACE_T, faceP, faceVerdict, levelOf, veredictoGlobal, norm, parseFront, parseMRZ, cruzar, nombreLeido } = window.MOCLogica;
 
   // ───────── estado ─────────
   const S = { mode: 'home', stream: null, track: null, card: null, attempts: [], best: null, busy: false };
@@ -835,51 +836,12 @@
     });
     OCR.chain = job.catch(() => {}); return job;
   }
-  const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
-  function runDV(num) { let s = 0, m = 2; for (let i = num.length - 1; i >= 0; i--) { s += +num[i] * m; m = m === 7 ? 2 : m + 1; } const r = 11 - (s % 11); return r === 11 ? '0' : r === 10 ? 'K' : String(r); }
-  function parseFront(text) {
-    const lines = norm(text).split('\n').map((l) => l.replace(/[^A-ZÑ0-9 .\-]/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean);
-    const LABEL = /(NACIONALIDAD|SEXO|FECHA|NACIMIENTO|RUN|DOCUMENTO|EMISION|VENCIMIENTO|FIRMA|NUMERO)/;
-    const iA = lines.findIndex((l) => /APELLIDO/.test(l)), iN = lines.findIndex((l) => /NOMBRE/.test(l));
-    const take = (from, to) => lines.slice(from + 1, to).filter((l) => !LABEL.test(l) && /^[A-ZÑ ]{2,}$/.test(l));
-    const surnames = iA >= 0 ? take(iA, iN > iA ? iN : iA + 3).join(' ') : '';
-    let names = '';
-    if (iN >= 0) { const out = []; for (let i = iN + 1; i < lines.length && out.length < 2; i++) { if (LABEL.test(lines[i])) break; if (/^[A-ZÑ ]{2,}$/.test(lines[i])) out.push(lines[i]); } names = out.join(' '); }
-    const m = norm(text).replace(/\s/g, '').match(/(\d{1,2}\.?\d{3}\.?\d{3})-?([\dK])/);
-    const run = m ? { num: m[1].replace(/\./g, ''), dv: m[2] } : null;
-    return { surnames, names, run: run ? `${run.num}-${run.dv}` : null, runValid: run ? runDV(run.num) === run.dv : null, raw: text };
-  }
-  function parseMRZ(text) {
-    const lines = norm(text).split('\n').map((l) => l.replace(/\s/g, '').replace(/[«‹]/g, '<')).filter((l) => l.length >= 20 && /</.test(l) && /^[A-Z0-9<]+$/.test(l));
-    const nameLine = lines.find((l) => /[A-Z]{2,}<<[A-Z]/.test(l) && !/\d{4}/.test(l));
-    let surnames = '', names = '';
-    if (nameLine) { const [a, b] = nameLine.split('<<'); surnames = a.replace(/</g, ' ').trim(); names = (b || '').replace(/</g, ' ').trim(); }
-    const rm = lines.join('\n').match(/(\d{7,8})<([\dK])/);
-    return { lines, surnames, names, run: rm ? `${rm[1]}-${rm[2]}` : null, raw: text };
-  }
-  function lev(a, b) { const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j;
-    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; }
   function crossCheck() {
-    const f = S.doc.ocr.front, m = S.doc.ocr.mrz; if (!f || !m) return;
-    // se buscan los nombres de la MRZ en todo el texto del frente (las etiquetas no siempre se leen bien)
-    const ft = norm(f.raw || '').replace(/[^A-ZÑ ]/g, ' ').split(/\s+/).filter((x) => x.length >= 2), mt = (m.surnames + ' ' + m.names).split(' ').filter(Boolean);
-    const found = (t) => ft.some((x) => x === t || (t.length >= 4 && lev(x, t) <= 1) || (x.startsWith(t) && t.length >= 3));
-    let hit = 0; for (const t of mt) if (found(t)) hit++;
-    if (!f.surnames && m.surnames && m.surnames.split(' ').every(found)) f.surnames = m.surnames;
-    if (!f.names && m.names && m.names.split(' ').every(found)) f.names = m.names;
-    const ratio = mt.length ? hit / mt.length : 0;
-    const runMatch = f.run && m.run ? f.run.replace(/^0+/, '') === m.run.replace(/^0+/, '') : null;
-    S.doc.ocr.check = { nameRatio: +ratio.toFixed(2), nameMatch: mt.length && ft.length ? ratio >= 0.75 : null, runMatch };
-    S.doc.ocr.status = 'listo';
+    const o = S.doc.ocr; if (!o.front || !o.mrz) return;
+    Object.assign(o, cruzar(o.front, o.mrz), { status: 'listo' });
     const el = $('#sheetName'); if (el) el.textContent = nameStatus();
   }
-  function nameStatus() {
-    const o = S.doc.ocr, f = o.front;
-    if (!f) return o.status === 'error' ? 'No se pudo leer' : 'Leyendo…';
-    const full = [f.names, f.surnames].filter(Boolean).join(' ') || '—';
-    if (!o.check) return full + ' · verificando reverso…';
-    return full + (o.check.nameMatch ? ' ✓ coincide con el reverso' : o.check.nameMatch === false ? ' · no coincide con el reverso' : '');
-  }
+  const nameStatus = () => nombreLeido(S.doc.ocr);
   async function ocrFront(canvas) {
     try { const text = await ocrRun(ocrPrep(canvas)); S.doc.ocr.front = parseFront(text); crossCheck(); const el = $('#sheetName'); if (el) el.textContent = nameStatus(); }
     catch (e) { S.doc.ocr.status = 'error'; S.doc.ocr.error = e.message; }
@@ -900,15 +862,6 @@
   // nítido es un fragmento: el motor lo ubica en el mosaico y la barra muestra cuánto de la
   // huella de la cédula ya está cubierto.
   const SCAN = { minGap: 150, doneCov: 0.95, minFinishCov: 0.35, timeout: 45, minPatches: 5, acceptP: 0.995, rejectP: 0.01, rejectAfter: 20 };
-  // veredicto a partir de la probabilidad acumulada
-  function verdictOf(J) {
-    if (!J || (J.method === 'bloque' ? J.inside < 4 : J.fragments < (J.method === 'foto' ? 1 : 3))) return { text: 'Muestra insuficiente', level: 'warn' };
-    if (J.P >= 0.99) return { text: 'Coincide', level: 'ok' };
-    if (J.P >= 0.9) return { text: 'Coincidencia probable', level: 'warn' };
-    if (J.P >= 0.2) return { text: 'No concluyente', level: 'warn' };
-    return { text: 'No coincide', level: 'bad' };
-  }
-  const pct = (P) => (P >= 0.999 ? '>99,9' : P <= 0.001 ? '<0,1' : (Math.round(P * 1000) / 10).toString().replace('.', ','));
   S.fingerFacing = 'environment';
   async function startFinger() {
     S.mode = 'finger-wait'; $('#sheet').hidden = true; $('#camBottom').hidden = false; progress(0); chips([]);
@@ -1133,12 +1086,6 @@
     const sh = $('#sheet'); sh.hidden = false; $('#camBottom').hidden = true;
     sh.innerHTML = `<div class="busy" style="justify-self:center;font-size:16px">Analizando la foto…</div><canvas id="shotPrev" style="width:60%;justify-self:center"></canvas>`;
     const c = $('#shotPrev'), k = Math.min(1, 600 / bc.width); c.width = Math.round(bc.width * k); c.height = Math.round(bc.height * k); c.getContext('2d').drawImage(bc, 0, 0, c.width, c.height);
-  }
-  function cmpVerdict(P) {
-    if (P >= 0.99) return ['ok', 'Coincide', 'La foto del pulgar coincide con la huella de tu cédula.'];
-    if (P >= 0.9) return ['ok', 'Coincidencia probable', 'Hay buena evidencia de que es el mismo dedo, pero no alcanza el umbral de 99 %.'];
-    if (P >= 0.2) return ['warn', 'No concluyente', 'La evidencia no alcanza para decidir. Prueba otra foto más nítida, con la punta del dedo hacia arriba.'];
-    return ['bad', 'No coincide', 'Las crestas del pulgar no calzan con las de tu cédula. Revisa que sea el pulgar derecho.'];
   }
   // resultado de la foto: probabilidad, surcos en blanco y negro y zonas que calzan sobre la huella de la cédula
   function photoResult(F, r) {
@@ -1484,15 +1431,6 @@
     })();
     FACE.ready.catch(() => { FACE.ready = null; });
     return FACE.ready;
-  }
-  const FACE_T = { match: 0.52, probable: 0.58, unclear: 0.64, tooClose: 0.2 };   // recalibrado con casos reales (genuinos 0,48)   // distancias euclidianas entre descriptores
-  const faceP = (d) => 1 / (1 + Math.exp((d - 0.6) / 0.045));
-  function faceVerdict(d) {
-    if (d == null) return { text: 'Sin rostro', level: 'warn' };
-    if (d <= FACE_T.match) return { text: 'Coincide', level: 'ok' };
-    if (d <= FACE_T.probable) return { text: 'Coincidencia probable', level: 'warn' };
-    if (d <= FACE_T.unclear) return { text: 'No concluyente', level: 'warn' };
-    return { text: 'No coincide', level: 'bad' };
   }
   const dist = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += (a[i] - b[i]) ** 2; return Math.sqrt(s); };
 
@@ -2198,18 +2136,8 @@
     if (!S.sig.result) { startSig(false); return; }
     finish();
   }
-  function levelOf(v) { return v ? v.level : 'warn'; }
   function overall() {
-    const fV = S.best ? (S.best.verdict || verdictOf(S.best.joint)) : null, rV = S.face.result ? S.face.result.verdict : null, sV = S.sig.result ? S.sig.result.verdict : null;
-    const L = [levelOf(fV), levelOf(rV), levelOf(sV)];
-    // Regla: se exigen al menos 2 de 3 factores correctos (huella, rostro, firma).
-    const NOM = ['la huella', 'el rostro', 'la firma'], okN = L.filter((l) => l === 'ok').length;
-    const falla = NOM.filter((_, i) => L[i] !== 'ok');
-    let o;
-    if (okN === 3) o = { text: 'Identidad validada', level: 'ok', note: 'Los tres factores coinciden con la cédula.' };
-    else if (okN === 2) o = { text: 'Validada con observación', level: 'warn', note: `Dos de tres factores coinciden con la cédula; ${falla[0]} ${L[NOM.indexOf(falla[0])] === 'bad' ? 'no coincide' : 'no se pudo confirmar'}.` };
-    else o = { text: 'No validada', level: 'bad', note: `Se necesitan al menos 2 de 3 factores correctos; ${falla.join(', ').replace(/, ([^,]*)$/, ' y $1')} no se confirmaron.` };
-    return { ...o, finger: fV, face: rV, sig: sV };
+    return veredictoGlobal(S.best ? (S.best.verdict || verdictOf(S.best.joint)) : null, S.face.result ? S.face.result.verdict : null, S.sig.result ? S.sig.result.verdict : null);
   }
   function fillExtras() {
     const O = overall(); S.overall = O;
