@@ -15,3 +15,5 @@ public/captura/librerias
 
 # lógica de la captura compilada desde src/captura/ (scripts/compilar-captura.mjs)
 public/captura/logica.js
+public/captura/telemetria.js
+public/captura/huella-worker.js

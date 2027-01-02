@@ -290,7 +290,7 @@
   .sigfoot b { color: var(--ink); font-size: 13px; white-space: nowrap; }
   @media (max-height: 700px) { .yo .ph > span { display: none; } .yo { gap: 12px; } }   /* solo los nombres: el contador también es un span */
 
-  /* firma del frente: recuadro ajustable sobre la foto ya tomada (public/captura/cedula-firma.js) */
+  /* firma del frente: recuadro ajustable sobre la foto ya tomada (src/captura/firma-hoja.ts) */
   .sigedit { position: relative; margin: 8px 0; }
   .sigedit canvas { display: block; width: 100%; border-radius: 10px; touch-action: none; }
   .sigedit-espera { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: rgba(0, 0, 0, .45); }

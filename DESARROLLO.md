@@ -75,9 +75,9 @@ app/
       interfaces/ services/ zustand/ hooks/        {entidad}.interface.ts · .service.ts · .store.ts · use{Entidad}.hook.ts
     styles/globals.css            tema de Tailwind (colores y tipografías de MatchOnCard)
     utils/                        api.ts (axios único), config.ts (único acceso a process.env), proxy.ts, captura.ts, formato.ts…
-  src/captura/                    lógica de la captura en TypeScript: veredictos, lectura de la cédula, ritmo y filtro de la huella
+  src/captura/                    lógica de la captura en TypeScript (ver «Lógica de la captura en TypeScript»)
   legacy/validacion_3_pasos.html  interfaz y lógica de la captura (se va achicando: ver «Separación de la captura»)
-  public/captura/                 captura.css · motores/fpengine.js · motores/sigengine.js · telemetria.js · cedula-firma.js · huella-motor.js · logica.js (generado desde src/captura/)
+  public/captura/                 captura.css · motores/fpengine.js · motores/sigengine.js · generados desde src/captura/: logica.js, telemetria.js, huella-worker.js
   next.config.ts                  output standalone + cabeceras de seguridad por página
 ```
 
@@ -98,8 +98,9 @@ Reglas del front:
 | `api-signature/`                                        | Servicio de firma de PDF y creación de la CA propia (`crear_certificado.py`)                                                                                                                          |
 | `app/src/`                                              | Front en Next.js (estructura abajo)                                                                                                                                                                   |
 | `app/legacy/validacion_3_pasos.html`                    | Interfaz y lógica de la captura. Next la sirve tal cual (`src/app/captura/[token]/route.ts`, `src/app/demo/route.ts`) y carga lo que ya se separó desde `app/public/captura/` |
-| `app/public/captura/motores/`                           | FPEngine (`fpengine.js`, huella) y SigEngine (`sigengine.js`, firma). La página los carga con `<script>` y el worker de la huella (`huella-motor.js`) con `importScripts` |
-| `app/public/captura/`                                   | `captura.css` (estilos de la captura), `telemetria.js`, `logica.js` (generado desde `app/src/captura/`: no editar), `huella-motor.js` (worker que analiza la huella y su respaldo en la página), `cedula-firma.js` (rostro y firma de la cédula: búsqueda, recorte, controles y recuadro ajustable sobre la foto del frente — desde el 16-dic la firma ya no pide acercamiento, en `/demo` y en los links; el laboratorio `?prueba=1` sigue con el acercamiento; en `/demo` la firma sale de la foto del frente y el acercamiento queda de respaldo, se enciende en los links reales con `FIRMA_FRENTE_EN_LINKS`) |
+| `app/public/captura/motores/`                           | FPEngine (`fpengine.js`, huella) y SigEngine (`sigengine.js`, firma). La página los carga con `<script>` y el worker de la huella (`huella-worker.js`) con `importScripts` |
+| `app/public/captura/`                                   | `captura.css` (estilos de la captura) y los archivos generados desde `app/src/captura/`, que no se editan: `logica.js`, `telemetria.js` y `huella-worker.js` |
+| `app/src/captura/`                                      | Lógica de la captura en TypeScript. La firma sale de la foto del frente en `/demo` y en los links (`FIRMA_FRENTE_EN_LINKS` en `firma-hoja.ts`); el laboratorio `?prueba=1` sigue con el acercamiento |
 | `nginx/`                                                | Configuración de nginx del servidor: un sitio por dominio, TLS, proxy y logs sin tokens                                                                                                               |
 | `deploy/crear-firma.sh`                                 | Creación (una vez) de la CA propia y del certificado de firma en el servidor                                                                                                                          |
 | `experimentos/`                                         | Variantes de prueba que no están en producción (ver su README)                                                                                                                                        |
@@ -252,12 +253,21 @@ Pendiente: actualización desde el panel (subir el paquete, con un código de de
 `validacion_3_pasos.html` se está separando por etapas, sin reescribirla de una vez. La lógica nueva va en archivos propios y la página solo los conecta.
 
 - **Etapa A (hecha):** estilos y motores en archivos aparte, copiados byte a byte (FPEngine 1.6.0 y SigEngine 1.0.0 sin cambios). La página bajó de 5.824 a ~3.700 líneas.
-- **Etapa B (en curso):** la búsqueda y el recorte de la firma de la cédula ya están en `public/captura/cedula-firma.js` (`MOCCedula`), y se pueden correr en node junto con `motores/sigengine.js`. Faltan los otros módulos de la aplicación (cédula, rostro, firma dibujada, informe y ZIP, envío), uno por PR. Cada módulo recibe lo que necesita en vez de leer el estado global `S`. Antes, una base de capturas de referencia para comparar puntajes y recortes.
+- **Etapa B (hecha):** la lógica que no depende de la pantalla está en TypeScript, en `app/src/captura/`. En la página quedan el estado `S`, la cámara, las pantallas, el informe y el laboratorio.
 - **Etapa C:** componentes de Next (fase 2), con el bucle de la cámara en un hook.
 
 ### Lógica de la captura en TypeScript
 
-Está en `app/src/captura/`: `veredictos.ts` (umbrales y regla de 2 de 3), `cedula-texto.ts` (nombre, RUN y MRZ), `huella-ritmo.ts` (teléfonos lentos) y `huella-filtro.ts` (fotos que no se comparan). `app/scripts/compilar-captura.mjs` la compila a `public/captura/logica.js` (fuera de git) en `yarn dev` y `yarn build`; la página la usa como `MOCLogica`, `MOCRitmo` y `MOCHuella`. Mientras se edita, `yarn captura:observar` recompila al guardar. Los componentes de Next importarán los módulos directo.
+En `app/src/captura/`:
+
+- `veredictos.ts`: umbrales y regla de 2 de 3.
+- `cedula-texto.ts`: nombre, RUN y MRZ desde el OCR.
+- `cedula-firma.ts`, `cedula-controles.ts`, `firma-hoja.ts`: ubicar la firma, controles del frente y hoja para confirmarla.
+- `huella-manejador.ts` (análisis), `huella-motor.ts` (conexión y respaldo en la página), `huella-worker.ts` (worker), `huella-ritmo.ts` (teléfonos lentos), `huella-filtro.ts` (fotos que no se comparan).
+- `medidas.ts`: si un cuadro sirve, bordes de la tarjeta, rostro y ojos.
+- `evidencia.ts`: hashes y cifrado. `telemetria.ts`: registro de pasos. `motores.ts`: tipos de los motores.
+
+`app/scripts/compilar-captura.mjs` los compila a `public/captura/` (fuera de git) en `yarn dev` y `yarn build`; `pagina.ts` los entrega a la página como `MOCLogica`, `MOCCedula`, `MOCMotor`, `MOCRitmo` y `MOCHuella`. Mientras se edita, `yarn captura:observar` recompila al guardar. Los componentes de Next importarán los módulos directo.
 
 ### Librerías y CSP de la captura
 

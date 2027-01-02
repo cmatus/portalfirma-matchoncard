@@ -44,3 +44,15 @@ test('huella: teléfonos lentos y fotos que no se comparan', () => {
   expect([H.sinDedo(yema, true), H.sinDedo(yema, false), H.sinDedo(null, true), H.sinZonas({ inside: 0 }), H.sinZonas({ inside: 1 })]).toEqual([false, true, true, true, false]);
   expect(H.textoRechazo('otro motivo').titulo).toBe('No se pudieron leer los surcos');
 });
+
+test('cámara: cuándo un cuadro sirve y si hay una tarjeta en el marco', async () => {
+  const bueno = { brightness: 0.5, edges: 0.1, sharpness: 0.05, motion: 0.01 };
+  expect([L.docGate(bueno), L.docGate({ ...bueno, brightness: 0.1 }), L.docGate({ ...bueno, motion: 0.03 }), L.docGate({ ...bueno, motion: 0.03 }, 0.035)].map((r) => r[2])).toEqual([true, false, false, true]);
+  const pulgar = { coverage: 0.6, brightness: 0.5, period: 9, cohMean: 0.5, motion: 0.06 };
+  expect([L.gatePhoto(pulgar, 6, 20, true, 100), L.gatePhoto(pulgar, 6, 20, true, 570), L.gatePhoto(pulgar, 4.4, 20, true, 570), L.gatePhoto(pulgar, 6, 20, false, 570)].map((r) => r[2])).toEqual([false, true, false, false]);
+  expect([L.isSkin([200, 150, 120]), L.isSkin([120, 150, 200])]).toEqual([true, false]);
+  const w = 240, h = 150, imagen = (f) => ({ w, h, data: Float32Array.from({ length: w * h }, (_, i) => f(i % w, Math.floor(i / w))) });
+  expect(L.cardEdges(imagen((x, y) => (x > 15 && x < 225 && y > 12 && y < 138 ? 0.8 : 0.2))).sides).toBe(4);
+  expect(L.cardEdges(imagen(() => 0.5)).sides).toBe(0);
+  expect(await L.sha256('abc')).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+});
