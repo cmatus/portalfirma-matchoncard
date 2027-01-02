@@ -28,6 +28,8 @@ const nextConfig: NextConfig = {
     return [
       // la carpeta lleva la versión de cada librería: se puede guardar para siempre
       { source: '/captura/librerias/:ruta*', headers: [...BASE, { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
+      // un worker no hereda la CSP de la página: este solo puede cargar el motor, sin acceso a la red
+      { source: '/captura/huella-motor.js', headers: [...BASE, { key: 'Content-Security-Policy', value: "default-src 'none'; script-src 'self'" }] },
       { source: '/', headers: [...BASE, REFERRER] },
       { source: '/integracion', headers: [...BASE, REFERRER, { key: 'X-Frame-Options', value: 'DENY' }] },
       {

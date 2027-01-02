@@ -41,6 +41,7 @@ test('cabeceras del link y token con formato inválido', async ({ request }) => 
   const csp = h['content-security-policy'];
   expect(csp).toContain("default-src 'none'");
   expect(csp.match(/script-src [^;]*/)[0]).not.toMatch(/unsafe-inline|'unsafe-eval'|https?:/);
+  expect(csp).not.toMatch(/worker-src [^;]*blob:/);
   expect((await request.get(RUTAS.link + '!')).status()).toBe(404);
 });
 

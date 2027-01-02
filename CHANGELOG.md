@@ -5,6 +5,32 @@ Las versiones vigentes están en [VERSION.md](./VERSION.md).
 
 ---
 
+## [2027-01-02] Captura: el motor de la huella en su propio archivo (paso 2 de 8) — WillyQuispeH
+**Rama:** `refactor/captura-worker-huella`
+**Servicios:** `app` 1.3.0 → 1.3.1
+
+### app — v1.3.1 (PATCH)
+**Fecha:** 2027-01-02
+**Descripción:** El worker que analiza la huella sale de la página a un archivo propio. El código del análisis se movió sin cambios: mismos puntajes y umbral.
+
+Archivos modificados:
+- public
+  - `app/public/captura/huella-motor.js` [NUEVO]: `makeHandler` (movido tal cual), el worker y `MOCMotor.conectar()`, que entrega `call` y `callAparte`. Si el navegador no permite workers, el análisis corre en la página, igual que antes.
+- legacy
+  - `app/legacy/validacion_3_pasos.html` [ACTUALIZADO]: carga `huella-motor.js` y usa `MOCMotor`. Baja de 3.672 a 3.389 líneas.
+- utils
+  - `app/src/utils/captura.ts` [ACTUALIZADO]: la CSP ya no permite workers `blob:`.
+- config
+  - `app/next.config.ts` [ACTUALIZADO]: CSP propia para el worker, que no hereda la de la página: solo carga el motor y no tiene acceso a la red.
+- tests
+  - `app/pruebas/captura/motor.spec.mjs` [NUEVO]: el worker y el respaldo en la página dan el mismo resultado.
+  - `app/pruebas/captura/entrada.spec.mjs` [ACTUALIZADO]: revisa que la CSP no permita workers `blob:`.
+
+### Repositorio / infraestructura (sin versión)
+- `DESARROLLO.md` [ACTUALIZADO]: dónde está el worker de la huella.
+
+---
+
 ## [2026-12-30] Captura: librerías propias y política de seguridad (CSP) — WillyQuispeH
 **Rama:** `feature/captura-librerias-propias-csp`
 **Servicios:** `app` 1.2.3 → 1.3.0

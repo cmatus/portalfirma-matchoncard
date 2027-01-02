@@ -13,14 +13,13 @@ let cache: { mtime: number; html: string; csp: string } | null = null;
 
 // Solo corren scripts de este sitio y los escritos en la propia página, reconocidos por su hash (sin 'unsafe-inline').
 //  - wasm-unsafe-eval: el lector de texto (Tesseract) es WebAssembly. No habilita eval() de JavaScript.
-//  - blob: en worker-src: el worker de la huella se arma en la página.
 //  - style-src 'unsafe-inline': la página usa atributos style; se quita al pasarla a componentes.
 function politica(html: string): string {
   const hashes = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(([, codigo]) => `'sha256-${createHash('sha256').update(codigo).digest('base64')}'`);
   return [
     "default-src 'none'",
     `script-src 'self' 'wasm-unsafe-eval' ${hashes.join(' ')}`,
-    "worker-src 'self' blob:",
+    "worker-src 'self'",
     `connect-src 'self' ${config.origenSubida}`,
     "img-src 'self' data: blob:",
     "media-src 'self' blob:",
