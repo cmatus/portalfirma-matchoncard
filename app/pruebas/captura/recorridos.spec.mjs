@@ -64,7 +64,10 @@ test('link: sin dedo no se compara, y se puede seguir sin huella', async ({ capt
   const { page, ver } = captura;
   await page.goto(RUTAS.link + '?perfil=android');
   await comenzar(captura); await cedula(captura);
-  await ver('nada'); await page.locator('#manual').click();
+  await ver('nada');
+  // que el video ya muestre la escena nueva: si no, la ráfaga puede quedarse con un cuadro de la anterior
+  await page.waitForFunction(() => { const c = document.createElement('canvas'); c.width = c.height = 1; const g = c.getContext('2d'); g.drawImage(document.querySelector('#video'), 0, 0, 1, 1); const [r, , b] = g.getImageData(0, 0, 1, 1).data; return Math.abs(r - 85) < 6 && Math.abs(b - 90) < 6; });
+  await page.locator('#manual').click();
   await expect(page.locator('#sheet')).toContainText('No vemos tu pulgar en la foto', FINAL);
   await page.locator('#shotSkip').click(); await page.locator('#skipGo').click();
   await rostro(captura); await firmar(captura);

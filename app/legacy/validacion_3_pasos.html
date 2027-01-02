@@ -85,7 +85,7 @@
   </div>
   <div id="homeWarn" class="notice" hidden></div>
   <button class="btn primary" id="start" disabled>Marca la autorización para comenzar</button>
-  <details class="muted" style="font-size:14px">
+  <details class="muted solo-demo" style="font-size:14px">
     <summary>Sin cámara en vivo</summary>
     <p style="margin:10px 0">Si tu navegador no permite la cámara, puedes usar fotos.</p>
     <div class="row">
@@ -308,7 +308,7 @@
   const { call, callAparte } = window.MOCMotor.conectar(E);
   // decisiones, lectura de la cédula, mediciones y cifrado: src/captura/ (TypeScript)
   const { verdictOf, cmpVerdict, pct, FACE_T, faceP, faceVerdict, levelOf, veredictoGlobal, norm, parseFront, parseMRZ, cruzar, nombreLeido,
-    docGate, gatePhoto, PERIODO_MIN, isSkin, thumbNcc, cardEdges, printScore, gammaImg, stretchImg, dist, faceCrop, dd, earOf, eyeBoxesOf, contrasteOjo, sha256, manifestFor, cifrar } = window.MOCLogica;
+    docGate, gatePhoto, PERIODO_MIN, isSkin, thumbNcc, cardEdges, printScore, gammaImg, stretchImg, dist, faceCrop, dd, earOf, eyeBoxesOf, contrasteOjo, sha256, manifestFor, cifrar, colorCentro, soloOvalo, compararPulgarSubido } = window.MOCLogica;
 
   // ───────── estado ─────────
   const S = { mode: 'home', stream: null, track: null, card: null, attempts: [], best: null, busy: false };
@@ -453,10 +453,7 @@
     const s = Math.min(1, maxDim / Math.max(w, h)), dw = Math.max(8, Math.round(w * s)), dh = Math.max(8, Math.round(h * s));
     grabC.width = dw; grabC.height = dh; grabG.drawImage(video, x, y, w, h, 0, 0, dw, dh);
     const px = grabG.getImageData(0, 0, dw, dh).data;
-    // tono medio del centro (para distinguir piel de papel/plástico)
-    let r0 = 0, g0 = 0, b0 = 0, n0 = 0;
-    for (let yy = dh >> 2; yy < dh - (dh >> 2); yy += 3) for (let xx = dw >> 2; xx < dw - (dw >> 2); xx += 3) { const i = 4 * (yy * dw + xx); r0 += px[i]; g0 += px[i + 1]; b0 += px[i + 2]; n0++; }
-    return { gray: E.fromRGBA(px, dw, dh, channel), src: { x, y, w, h }, s, rgb: [r0 / n0, g0 / n0, b0 / n0] };
+    return { gray: E.fromRGBA(px, dw, dh, channel), src: { x, y, w, h }, s, rgb: colorCentro(px, dw, dh) };
   }
   // Copia una región del video en color (RGBA), escalada a maxDim: el worker elige el canal
   function grabRGBA(r, maxDim) {
@@ -1036,9 +1033,7 @@
       // comparación: canal verde-azul, hasta 720 px, fuera del óvalo = gris medio (igual que el prototipo)
       const k2 = Math.min(1, 720 / Math.max(W, H)), w2 = Math.round(W * k2), h2 = Math.round(H * k2);
       const sc = document.createElement('canvas'); sc.width = w2; sc.height = h2; const sg = sc.getContext('2d', { willReadFrequently: true }); sg.drawImage(bc, 0, 0, w2, h2);
-      const gray = E.fromRGBA(sg.getImageData(0, 0, w2, h2).data, w2, h2, 'gb');
-      let mean = 0; for (const v of gray.data) mean += v; mean /= gray.data.length;
-      for (let yy = 0; yy < h2; yy++) for (let xx = 0; xx < w2; xx++) { const u = xx / w2 - 0.5, v = yy / h2 - 0.5; if (u * u + v * v > 0.25) gray.data[yy * w2 + xx] = mean; }
+      const gray = soloOvalo(E.fromRGBA(sg.getImageData(0, 0, w2, h2).data, w2, h2, 'gb'));
       let raw = null;
       if (S.raw && S.raw.fragments.length < 80) {
         raw = { i: S.raw.fragments.length, at: new Date().toISOString(), size: W, alto: H, foto: true, manual, nitidezRafaga: nit, periodVideo: +(F.periodVideo || 0).toFixed(2), zoom: +($('#zoom').value || 1), torch: !!S.torchOn, camara: S.facing === 'user' ? 'frontal' : 'trasera' };
@@ -2801,7 +2796,7 @@
   // ───────── navegación ─────────
   function camError(e) {
     S.mode = 'home'; $('#cam').classList.remove('screenlight'); closeCamera(); show('home'); const w = $('#homeWarn'); w.hidden = false; w.className = 'notice bad';
-    w.textContent = (e.name === 'NotAllowedError' ? 'No se dio permiso para usar la cámara. Actívalo en los ajustes del navegador para este sitio.' : e.message) + ' También puedes usar fotos (abajo).';
+    w.textContent = (e.name === 'NotAllowedError' ? 'No se dio permiso para usar la cámara. Actívalo en los ajustes del navegador para este sitio.' : e.message) + (API ? '' : ' También puedes usar fotos (abajo).');
   }
   async function begin(stepFn) {
     show('cam'); say('Iniciando cámara…');
@@ -2881,8 +2876,7 @@
     if (!S.card) { w.className = 'notice bad'; w.textContent = 'Primero la foto de la cédula.'; return; }
     w.className = 'notice'; w.textContent = 'Analizando el pulgar…';
     try {
-      const g = await imgToGray(f, 1800), side = Math.min(g.w, g.h) * 0.8, cr = E.crop(g, (g.w - side) / 2, (g.h - side) / 2, side, side);
-      const r = await call('finger', { gray: cr, mirror: true, invert: true }); S.attempts = [{ tpl: r.tpl, match: r.match }]; S.best = S.attempts[0]; finish();
+      S.best = await compararPulgarSubido(E, call, f, S.perf.slow); S.attempts = [S.best]; w.hidden = true; finish();
     } catch (err) { w.className = 'notice bad'; w.textContent = err.message; }
   });
 

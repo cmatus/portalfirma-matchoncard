@@ -27,6 +27,18 @@ export function gatePhoto(a: Medidas & { motion: number }, periodVideo: number, 
 }
 /** ¿El color promedio parece piel? */
 export const isSkin = ([r, g, b]: ArrayLike<number> & Iterable<number>): boolean => r > 40 && r >= g && (r - b) / (r + 1) > 0.1;
+/** Color promedio del centro de una imagen RGBA (para distinguir piel de papel o plástico). */
+export function colorCentro(px: Uint8ClampedArray, w: number, h: number): [number, number, number] {
+  let r = 0, g = 0, b = 0, n = 0;
+  for (let y = h >> 2; y < h - (h >> 2); y += 3) for (let x = w >> 2; x < w - (w >> 2); x += 3) { const i = 4 * (y * w + x); r += px[i]; g += px[i + 1]; b += px[i + 2]; n++; }
+  return [r / n, g / n, b / n];
+}
+/** Deja solo el óvalo: lo de afuera queda en gris medio. Modifica la imagen que recibe. */
+export function soloOvalo(gray: Imagen): Imagen {
+  let mean = 0; for (const v of gray.data) mean += v; mean /= gray.data.length;
+  for (let y = 0; y < gray.h; y++) for (let x = 0; x < gray.w; x++) { const u = x / gray.w - 0.5, v = y / gray.h - 0.5; if (u * u + v * v > 0.25) gray.data[y * gray.w + x] = mean; }
+  return gray;
+}
 /** Parecido entre dos miniaturas (correlación, -1 a 1). */
 export function thumbNcc(a: ArrayLike<number>, b: ArrayLike<number>): number {
   let ma = 0, mb = 0; const n = a.length; for (let i = 0; i < n; i++) { ma += a[i]; mb += b[i]; } ma /= n; mb /= n;

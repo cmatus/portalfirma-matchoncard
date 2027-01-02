@@ -29,6 +29,7 @@ interface OpcionesAnalisis { mirror?: boolean; invert?: boolean; roi?: Binaria; 
 interface OpcionesCotejo { scales?: number[]; tile?: number; peaks?: number; rotRange?: number }
 export interface FPEngine {
   version: string;
+  fromRGBA(rgba: Uint8ClampedArray, w: number, h: number, canal: 'g' | 'gb' | 'lum'): Imagen;
   locateFingerprint(g: Imagen): { box: Caja | null; score: number; candidates: { period: number }[] };
   cropPrint(g: Imagen): { gray: Imagen; roi: Binaria; box: Caja; fill: number } | null;
   analyze(g: Imagen, o: OpcionesAnalisis): Plantilla;

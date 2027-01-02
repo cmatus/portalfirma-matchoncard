@@ -94,7 +94,7 @@
   setInterval(() => { if (base) g.putImageData(base, 0, 0); }, 66);
   ver('nada');
   const abiertas = [];
-  window.__camara = { ver, escena: () => escena, trazos, FOTO, abiertas, activas: () => abiertas.filter((s) => s.active).length };
+  window.__camara = { ver, foto: () => lienzo.toDataURL('image/jpeg', 0.95), escena: () => escena, trazos, FOTO, abiertas, activas: () => abiertas.filter((s) => s.active).length };
   Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: {
     getUserMedia: async () => { const s = lienzo.captureStream(15); abiertas.push(s); return s; },
     enumerateDevices: async () => [],
