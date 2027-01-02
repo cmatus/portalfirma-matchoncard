@@ -3,8 +3,11 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
+    "predev": "node scripts/copiar-librerias-captura.mjs",
     "dev": "next dev --turbopack -p 4761",
+    "predev:red": "node scripts/copiar-librerias-captura.mjs",
     "dev:red": "next dev --turbopack -p 4761 -H 0.0.0.0 --experimental-https --experimental-https-key ../certs-dev/servidor.key --experimental-https-cert ../certs-dev/servidor.crt",
+    "prebuild": "node scripts/copiar-librerias-captura.mjs",
     "build": "next build",
     "start": "next start -p 4561",
     "typecheck": "tsc --noEmit",
@@ -14,11 +17,17 @@
     "prueba:captura:referencia": "node pruebas/captura/actualizar-referencia.mjs"
   },
   "dependencies": {
+    "@tesseract.js-data/spa": "1.0.0",
+    "@vladmandic/face-api": "1.7.15",
     "axios": "1.18.0",
+    "jspdf": "2.5.1",
+    "jszip": "3.10.1",
     "next": "16.2.9",
+    "qrcode-generator": "1.4.4",
     "react": "19.2.7",
     "react-dom": "19.2.7",
     "server-only": "0.0.1",
+    "tesseract.js": "5.1.1",
     "zustand": "5.0.8"
   },
   "devDependencies": {
@@ -27,7 +36,6 @@
     "@types/node": "20.19.19",
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
-    "jszip": "3.10.1",
     "tailwindcss": "4.1.14",
     "typescript": "5.9.3"
   }

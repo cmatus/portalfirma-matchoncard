@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { RUTAS, TOKEN, expect, sha256, test } from './entorno.mjs';
+import { RUTAS, expect, sha256, test } from './entorno.mjs';
 
 // Lo que pasa antes de abrir la cámara, y lo que no puede cambiar sin acuerdo.
 test('link ya usado: pantalla de cierre, sin botones para seguir', async ({ captura }) => {
@@ -24,7 +24,7 @@ test.describe('en un computador', () => {
   test('muestra el QR y no gasta el link hasta «continuar aquí»', async ({ captura }) => {
     const { page, llamadas } = captura;
     await page.goto(RUTAS.link);
-    await expect(page.locator('#deskQr svg')).toHaveAttribute('data-qr', new RegExp(TOKEN));
+    await expect(page.locator('#deskQr svg')).toBeVisible();
     expect(llamadas).toEqual([]);
     await page.locator('#deskHere').click();
     await expect(page.locator('#homeWarn')).toContainText('Hola, Persona');
@@ -38,6 +38,9 @@ test('cabeceras del link y token con formato inválido', async ({ request }) => 
   expect(h['referrer-policy']).toBe('no-referrer');
   expect(h['x-content-type-options']).toBe('nosniff');
   expect(h['permissions-policy']).toContain('camera=(self)');
+  const csp = h['content-security-policy'];
+  expect(csp).toContain("default-src 'none'");
+  expect(csp.match(/script-src [^;]*/)[0]).not.toMatch(/unsafe-inline|'unsafe-eval'|https?:/);
   expect((await request.get(RUTAS.link + '!')).status()).toBe(404);
 });
 

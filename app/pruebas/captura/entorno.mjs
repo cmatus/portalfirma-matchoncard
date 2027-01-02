@@ -1,7 +1,6 @@
 import { createDecipheriv, createHash, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test as base, expect } from '@playwright/test';
@@ -9,7 +8,7 @@ import JSZip from 'jszip';
 
 // Piezas comunes: página con cámara, motores externos y API simulados. Nada sale a Internet ni toca la API real.
 const AQUI = dirname(fileURLToPath(import.meta.url));
-const JSZIP = createRequire(import.meta.url).resolve('jszip/dist/jszip.min.js');
+const PUERTO_BUCKET = 4792;   // uno por proceso; la CSP de prueba solo autoriza estos (playwright.config.mjs)
 export const TOKEN = 'prueba'.repeat(6);
 export const RUTAS = { demo: process.env.RUTA_DEMO || '/demo', link: process.env.RUTA_LINK || `/captura/${TOKEN}` };
 export const sha256 = (b) => createHash('sha256').update(b).digest('hex');
@@ -23,7 +22,7 @@ function bucket() {
     if (req.method !== 'PUT') { res.writeHead(204, cors).end(); return; }
     const p = []; req.on('data', (d) => p.push(d)).on('end', () => { recibidos.push(Buffer.concat(p)); res.writeHead(200, cors).end(); });
   });
-  return new Promise((ok) => srv.listen(0, '127.0.0.1', () => ok({ recibidos, url: `http://127.0.0.1:${srv.address().port}/evidencia`, cerrar: () => { srv.closeAllConnections(); srv.close(); } })));
+  return new Promise((ok) => srv.listen(Number(process.env.TEST_PARALLEL_INDEX || 0) + PUERTO_BUCKET, '127.0.0.1', () => ok({ recibidos, url: `http://127.0.0.1:${srv.address().port}/evidencia`, cerrar: () => { srv.closeAllConnections(); srv.close(); } })));
 }
 
 export const test = base.extend({
@@ -32,16 +31,13 @@ export const test = base.extend({
     const api = { iniciar: null, resultado: { estado: 'aprobada', mensaje: 'Validación enviada. Gracias.' } };   // la prueba puede cambiar la respuesta
     page.on('pageerror', (e) => errores.push(e.message));
     await page.addInitScript({ path: join(AQUI, 'navegador.js') });
-    // todo lo que no sea este sitio se responde aquí; lo desconocido se corta y se anota
-    await page.route((u) => u.origin !== new URL(baseURL).origin && u.origin !== new URL(b.url).origin && /^https?:$/.test(u.protocol), (r) => {
-      const u = r.request().url();
-      if (/face-api\.js$/.test(u)) return r.fulfill(js('window.faceapi = window.__faceapi;'));
-      if (/tesseract/.test(u)) return r.fulfill(js('window.Tesseract = window.__Tesseract;'));
-      if (/jszip/.test(u)) return r.fulfill({ contentType: 'text/javascript', path: JSZIP });
-      if (/qrcode/.test(u)) return r.fulfill(js('window.qrcode = () => ({ addData(d) { this.d = d; }, make() {}, createSvgTag() { return `<svg data-qr="${this.d}"></svg>`; } });'));
-      if (!/fonts\.(googleapis|gstatic)\.com/.test(u)) externas.push(u);
-      return r.abort();
-    });
+    // la CSP de la página: cualquier bloqueo cuenta como error
+    await page.exposeFunction('__bloqueo', (t) => errores.push(t));
+    await page.addInitScript(() => document.addEventListener('securitypolicyviolation', (e) => window.__bloqueo(`CSP: ${e.violatedDirective} bloqueó ${e.blockedURI}`)));
+    // nada sale a otro sitio (salvo el bucket de mentira): se corta y se anota
+    await page.route((u) => u.origin !== new URL(baseURL).origin && u.origin !== new URL(b.url).origin && /^https?:$/.test(u.protocol), (r) => { externas.push(r.request().url()); return r.abort(); });
+    await page.route('**/librerias/**/face-api.js', (r) => r.fulfill(js('window.faceapi = window.__faceapi;')));
+    await page.route('**/librerias/**/tesseract.min.js', (r) => r.fulfill(js('window.Tesseract = window.__Tesseract;')));
     await page.route('**/v1/**', async (r) => {
       const ruta = new URL(r.request().url()).pathname, cuerpo = r.request().postDataJSON();
       if (ruta === '/v1/telemetria') { eventos.push(...cuerpo.eventos); return r.fulfill({ status: 204 }); }

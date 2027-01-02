@@ -26,6 +26,8 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
+      // la carpeta lleva la versión de cada librería: se puede guardar para siempre
+      { source: '/captura/librerias/:ruta*', headers: [...BASE, { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
       { source: '/', headers: [...BASE, REFERRER] },
       { source: '/integracion', headers: [...BASE, REFERRER, { key: 'X-Frame-Options', value: 'DENY' }] },
       {

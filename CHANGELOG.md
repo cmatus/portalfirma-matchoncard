@@ -5,6 +5,38 @@ Las versiones vigentes están en [VERSION.md](./VERSION.md).
 
 ---
 
+## [2026-12-30] Captura: librerías propias y política de seguridad (CSP) — WillyQuispeH
+**Rama:** `feature/captura-librerias-propias-csp`
+**Servicios:** `app` 1.2.3 → 1.3.0
+
+### app — v1.3.0 (MINOR)
+**Fecha:** 2026-12-30
+**Descripción:** La captura (`/demo` y `/captura/<token>`) deja de cargar código desde CDN externas y limita qué scripts corren y a dónde se envían datos. Las versiones de las librerías y los puntajes no cambian.
+
+Archivos modificados:
+- scripts
+  - `app/scripts/copiar-librerias-captura.mjs` [NUEVO]: copia face-api, Tesseract, jsPDF, JSZip, el generador de QR y las fuentes a `public/captura/librerias/` antes de compilar. Falla si la página pide un archivo que no se copió.
+- legacy
+  - `app/legacy/validacion_3_pasos.html` [ACTUALIZADO]: las librerías se piden a `/captura/librerias/…`; se quitan los enlaces a Google Fonts.
+- public
+  - `app/public/captura/captura.css` [ACTUALIZADO]: `@font-face` de IBM Plex desde este sitio.
+- utils
+  - `app/src/utils/captura.ts` [ACTUALIZADO]: cabecera `Content-Security-Policy`. Los scripts de la página se autorizan por su hash, sin `unsafe-inline`.
+  - `app/src/utils/config.ts` [ACTUALIZADO]: `origenSubida` (`CAPTURA_ORIGEN_SUBIDA`), destino permitido para subir la evidencia. Por defecto, Cloudflare R2.
+- config
+  - `app/next.config.ts` [ACTUALIZADO]: caché de un año para `/captura/librerias/`, que lleva la versión en la ruta.
+  - `app/package.json`, `app/yarn.lock` [ACTUALIZADO]: las librerías pasan a ser dependencias con versión fija; `predev` y `prebuild` las copian.
+  - `app/.gitignore` [ACTUALIZADO]: se ignora `public/captura/librerias`.
+  - `app/playwright.config.mjs` [ACTUALIZADO]: autoriza el bucket simulado en la CSP de prueba.
+- tests
+  - `app/pruebas/captura/librerias.spec.mjs` [NUEVO]: las librerías reales funcionan con la CSP y nada sale del sitio.
+  - `app/pruebas/captura/entorno.mjs`, `app/pruebas/captura/entrada.spec.mjs` [ACTUALIZADO]: cualquier bloqueo de la CSP hace fallar la prueba; se revisa la cabecera.
+
+### Repositorio / infraestructura (sin versión)
+- `DESARROLLO.md` [ACTUALIZADO]: librerías de la captura y `CAPTURA_ORIGEN_SUBIDA`.
+
+---
+
 ## [2026-12-30] Captura: la huella en teléfonos Android lentos — WillyQuispeH
 **Rama:** `fix/captura-huella-android-lento`
 **Servicios:** `app` 1.2.2 → 1.2.3 · `app-admin` 1.4.0 → 1.4.1

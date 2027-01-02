@@ -18,9 +18,6 @@
 <script src="/captura/cedula-firma.js"></script>
 <script src="/captura/huella-filtro.js"></script>
 <script src="/captura/huella-ritmo.js"></script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="/captura/captura.css">
 </head>
 <body>
@@ -1097,8 +1094,8 @@
   function ocrWarmup() { ocrWorker().catch(() => {}); }
   function ocrWorker() {
     if (!OCR.loading) OCR.loading = (async () => {
-      await loadScript(CFG.tesseract || 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js');
-      return window.Tesseract.createWorker('spa', 1, CFG.tesseractOpts || {});
+      await loadScript(CFG.tesseract || '/captura/librerias/tesseract-5.1.1/tesseract.min.js');
+      return window.Tesseract.createWorker('spa', 1, CFG.tesseractOpts || { workerPath: '/captura/librerias/tesseract-5.1.1/worker.min.js', corePath: '/captura/librerias/tesseract-5.1.1/core', langPath: location.origin + '/captura/librerias/tesseract-5.1.1/idioma', workerBlobURL: false });
     })();
     return OCR.loading;
   }
@@ -1618,7 +1615,7 @@
     finally { b.disabled = false; }
   });
   async function makeRawZip(opts) {
-    if (!window.JSZip) await loadScript(CFG.jszip || 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');
+    if (!window.JSZip) await loadScript(CFG.jszip || '/captura/librerias/jszip-3.10.1/jszip.min.js');
     const zip = new window.JSZip(), R = S.raw || { closeups: [], fragments: [] }, b64 = (d) => d.split(',')[1];
     if (S.doc.front) zip.file('cedula/frente.jpg', b64(S.doc.front.jpeg), { base64: true });
     if (S.doc.back) zip.file('cedula/reverso.jpg', b64(S.doc.back.jpeg), { base64: true });
@@ -1644,7 +1641,7 @@
     document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
   }
   async function makePdf() {
-    if (!window.jspdf) await loadScript(CFG.jspdf || 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    if (!window.jspdf) await loadScript(CFG.jspdf || '/captura/librerias/jspdf-2.5.1/jspdf.umd.min.js');
     const { jsPDF } = window.jspdf, doc = new jsPDF({ unit: 'mm', format: 'a4' });
     const J = S.best.joint, V = S.best.verdict || verdictOf(J), r = S.best.match, o = S.doc.ocr, f = o.front || {}, m = o.mrz || {}, c = o.check || {}, A = S.card, B = S.best.tpl;
     const W = 210, M = 16; let y = 18;
@@ -1753,8 +1750,8 @@
 
   // ───────── carga del motor facial ─────────
   const FACE = { ready: null };
-  const FACE_URL = CFG.faceapi || 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js';
-  const FACE_MODELS = CFG.faceModels || 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model/';
+  const FACE_URL = CFG.faceapi || '/captura/librerias/face-api-1.7.15/face-api.js';
+  const FACE_MODELS = CFG.faceModels || '/captura/librerias/face-api-1.7.15/';
   const sigCanvas = () => S.sig.srcCanvas || S.doc.frontCanvas;
   function faceLoad() {
     if (!FACE.ready) FACE.ready = (async () => {
@@ -3156,7 +3153,7 @@
   if (EN_PC) {
     const link = location.href.split('#')[0];
     $('#deskLink').textContent = link.replace(/^https?:\/\//, '').replace(/(\/captura\/.{6}).+/, '$1…');
-    loadScript(CFG.qrcode || 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js').then(() => {
+    loadScript(CFG.qrcode || '/captura/librerias/qrcode-1.4.4/qrcode.js').then(() => {
       const q = window.qrcode(0, 'M'); q.addData(link); q.make();
       $('#deskQr').innerHTML = q.createSvgTag({ cellSize: 6, margin: 0, scalable: true });
     }).catch(() => { $('#deskQr').innerHTML = '<span class="busy">No se pudo generar el código. Copia el link y ábrelo en tu teléfono.</span>'; });
@@ -3594,7 +3591,7 @@
   async function recExportar() {
     const b = $('#labRecExportar'); b.disabled = true; b.textContent = 'Preparando…';
     try {
-      if (!window.JSZip) await loadScript(CFG.jszip || 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');
+      if (!window.JSZip) await loadScript(CFG.jszip || '/captura/librerias/jszip-3.10.1/jszip.min.js');
       const todos = await recTodos(); if (!todos.length) { b.textContent = 'No hay cuadros'; return; }
       const zip = new window.JSZip(), lineas = [];
       for (const v of todos) {
