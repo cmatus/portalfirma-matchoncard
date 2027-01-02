@@ -5,6 +5,27 @@ Las versiones vigentes están en [VERSION.md](./VERSION.md).
 
 ---
 
+## [2027-01-02] Captura: el estado en un solo lugar (paso 4 de 8) — WillyQuispeH
+**Rama:** `refactor/captura-estado`
+**Servicios:** `app` 1.3.3 → 1.3.4
+
+### app — v1.3.4 (PATCH)
+**Fecha:** 2027-01-02
+**Descripción:** Qué guarda la captura, con qué valores parte y qué paso sigue pasan a un módulo con tipos. Antes estaba repetido en varias partes de la página. Para la persona no cambia nada.
+
+Archivos modificados:
+- captura
+  - `app/src/captura/estado.ts` [NUEVO]: tipos del estado, valores iniciales, paso siguiente, a dónde vuelve cada botón y nombre de cada paso en la telemetría.
+  - `app/src/captura/pagina.ts` [ACTUALIZADO]: lo entrega a la página como `MOCEstado`.
+  - `app/src/captura/telemetria.ts` [ACTUALIZADO]: toma de ahí el nombre del paso.
+- legacy
+  - `app/legacy/validacion_3_pasos.html` [ACTUALIZADO]: usa el módulo; se quitan datos que nadie leía (`busy`, `resume`, `card-busy`).
+- tests
+  - `app/pruebas/captura/navegacion.spec.mjs` [NUEVO]: botón «volver» en cada paso y primera prueba del laboratorio (tomar el frente).
+  - `app/pruebas/captura/logica.spec.mjs` [ACTUALIZADO]: reglas del estado.
+
+---
+
 ## [2027-01-02] Captura: la foto subida del pulgar vuelve a funcionar — WillyQuispeH
 **Rama:** `fix/captura-foto-subida-pulgar`
 **Servicios:** `app` 1.3.2 → 1.3.3

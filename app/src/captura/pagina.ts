@@ -3,6 +3,7 @@
 import * as cedulaControles from './cedula-controles';
 import * as cedulaFirma from './cedula-firma';
 import * as cedulaTexto from './cedula-texto';
+import * as estado from './estado';
 import * as evidencia from './evidencia';
 import * as firmaHoja from './firma-hoja';
 import { compararPulgarSubido } from './foto-subida';
@@ -16,6 +17,7 @@ Object.assign(window, {
   MOCLogica: Object.freeze({ ...veredictos, ...cedulaTexto, ...medidas, ...evidencia, compararPulgarSubido }),
   MOCCedula: Object.freeze({ ...cedulaControles, ...cedulaFirma, ...firmaHoja }),
   MOCMotor: Object.freeze({ conectar }),
+  MOCEstado: estado,
   MOCHuella: huellaFiltro,
   MOCRitmo: huellaRitmo,
 });

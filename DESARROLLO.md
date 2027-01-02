@@ -260,6 +260,7 @@ Pendiente: actualización desde el panel (subir el paquete, con un código de de
 
 En `app/src/captura/`:
 
+- `estado.ts`: qué se guarda, valores iniciales, qué paso sigue y a dónde vuelve cada botón.
 - `veredictos.ts`: umbrales y regla de 2 de 3.
 - `cedula-texto.ts`: nombre, RUN y MRZ desde el OCR.
 - `cedula-firma.ts`, `cedula-controles.ts`, `firma-hoja.ts`: ubicar la firma, controles del frente y hoja para confirmarla.
@@ -268,7 +269,7 @@ En `app/src/captura/`:
 - `foto-subida.ts`: comparar una foto subida del pulgar (solo `/demo`).
 - `evidencia.ts`: hashes y cifrado. `telemetria.ts`: registro de pasos. `motores.ts`: tipos de los motores.
 
-`app/scripts/compilar-captura.mjs` los compila a `public/captura/` (fuera de git) en `yarn dev` y `yarn build`; `pagina.ts` los entrega a la página como `MOCLogica`, `MOCCedula`, `MOCMotor`, `MOCRitmo` y `MOCHuella`. Mientras se edita, `yarn captura:observar` recompila al guardar. Los componentes de Next importarán los módulos directo.
+`app/scripts/compilar-captura.mjs` los compila a `public/captura/` (fuera de git) en `yarn dev` y `yarn build`; `pagina.ts` los entrega a la página como `MOCLogica`, `MOCCedula`, `MOCEstado`, `MOCMotor`, `MOCRitmo` y `MOCHuella`. Mientras se edita, `yarn captura:observar` recompila al guardar. Los componentes de Next importarán los módulos directo.
 
 ### Librerías y CSP de la captura
 
@@ -287,7 +288,7 @@ yarn build && yarn prueba:captura    # alrededor de 1 minuto
 yarn prueba:captura:referencia       # guarda una referencia nueva: solo si el cambio de resultados es intencional
 ```
 
-Comparan lo que se envía (puntajes, recortes, archivos del ZIP, hashes) con `pruebas/captura/referencia/`. Se corren antes y después de cada paso de la separación. **No miden** la exactitud de la huella ni del rostro, y no reemplazan la prueba en teléfonos reales. El laboratorio (`?prueba=1`) aún no está cubierto: se migra al final.
+Comparan lo que se envía (puntajes, recortes, archivos del ZIP, hashes) con `pruebas/captura/referencia/`. Se corren antes y después de cada paso de la separación. **No miden** la exactitud de la huella ni del rostro, y no reemplazan la prueba en teléfonos reales. Del laboratorio (`?prueba=1`) solo se prueba tomar el frente y volver: se migra al final.
 
 ## Pendientes conocidos
 
